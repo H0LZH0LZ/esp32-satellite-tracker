@@ -7,9 +7,9 @@ enum Lang : uint8_t { DE, EN };
 enum Text : uint8_t {
   T_COMPASS, T_ALTITUDE, T_DIRECTION, T_DISTANCE, T_SPEED,
   T_BELOW, T_VISIBLE, T_TOO_BRIGHT, T_IN_SHADOW, T_TOO_LOW,
-  T_NEXT_PASS, T_PASS_NOW, T_SETS_IN, T_VISIBLE_IN, T_SEARCHING, T_NO_PASS, T_NO_DATA,
+  T_NEXT_PASS, T_PASS_NOW, T_SETS_IN, T_VISIBLE_IN, T_SEARCHING, T_NO_PASS, T_NONE_VISIBLE, T_NO_DATA,
   T_START, T_PEAK, T_END, T_DURATION, T_SAMPLE,
-  T_SEEN, T_NOT_BRIGHT, T_NOT_SHADOW, T_NOT_LOW, T_DAYS, T_DAY_UNIT,
+  T_SEEN, T_NOT_BRIGHT, T_NOT_SHADOW, T_NOT_LOW, T_NOT_FAINT, T_FAINT, T_AGE, T_AUTO, T_DAYS, T_DAY_UNIT,
   TEXT_COUNT
 };
 
@@ -30,6 +30,7 @@ static const char* const TEXTS[TEXT_COUNT][2] = {
   {"SICHTBAR IN", "VISIBLE IN"},
   {"Suche Überflug …", "Searching …"},
   {"Kein Überflug in 3 Tagen", "No pass within 3 days"},
+  {"10 Tage nichts sichtbar", "None visible in 10 days"},
   {"Keine Bahndaten", "No orbit data"},
   {"BEGINN", "START"},
   {"HÖCHSTSTAND", "PEAK"},
@@ -40,6 +41,10 @@ static const char* const TEXTS[TEXT_COUNT][2] = {
   {"Nicht sichtbar: Himmel zu hell", "Not visible: sky too bright"},
   {"Nicht sichtbar: im Erdschatten", "Not visible: in Earth's shadow"},
   {"Nicht sichtbar: zu tief", "Not visible: too low"},
+  {"Zu schwach fürs bloße Auge", "Too faint for the naked eye"},
+  {"zu lichtschwach", "too faint to see"},
+  {"Daten", "Data"},
+  {"AUTO", "AUTO"},
   {"So;Mo;Di;Mi;Do;Fr;Sa", "Sun;Mon;Tue;Wed;Thu;Fri;Sat"},
   {"T", "d"},
 };

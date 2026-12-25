@@ -2,7 +2,7 @@
 #pragma once
 #include <stdint.h>
 
-#define FIRMWARE_VERSION "0.1.0"
+#define FIRMWARE_VERSION "0.2.0"
 
 static constexpr uint32_t FRAME_MS = 40;                 // 25 Bilder/s
 static constexpr const char* TIMEZONE = "CET-1CEST,M3.5.0,M10.5.0/3";   // Mitteleuropa mit Sommerzeit

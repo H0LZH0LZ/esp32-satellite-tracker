@@ -14,17 +14,21 @@ public:
   Screen screen = SCREEN_RADAR;
   Lang   lang = DE;
   int    warnSeconds = 300;               // so lange vor einem sichtbaren Überflug blinken, 0 = nie
+  static constexpr int OLD_DAYS = 7, STALE_DAYS = 21;   // Bahndaten: ab hier warnen, ab hier unbrauchbar
   int    (*utcOffset)(double t) = nullptr;   // Sekunden Ortszeit minus UTC zum Zeitpunkt t
 
   // ms: fortlaufende Zeit für die Animation, unabhängig von der Uhrzeit
   void render(const Snapshot& s, uint32_t ms, uint16_t* px);
   bool warning(const Snapshot& s) const;  // sichtbarer Überflug steht kurz bevor
   double countdown(const Snapshot& s) const;   // Sekunden bis zum nächsten Ereignis, nur bei state == Found
+  static int ageDays(const Snapshot& s);       // Alter der Bahndaten in ganzen Tagen
 
 private:
   void radar(Canvas& c, const Snapshot& s, uint32_t ms);
+  static uint16_t ageColor(const Snapshot& s);
   void details(Canvas& c, const Snapshot& s, uint32_t ms);
   void pass(Canvas& c, const Snapshot& s, uint32_t ms);
+  const char* none(const Snapshot& s) const;       // warum kein Überflug dasteht
   const char* tr(Text t) const { return TEXTS[t][lang]; }
   double local(double t) const { return t + (utcOffset ? utcOffset(t) : 0); }
   void clock(char* out, double t, bool seconds) const;

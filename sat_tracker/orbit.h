@@ -2,6 +2,7 @@
 // Ohne Arduino. Zeiten sind Unix-Sekunden (UTC) als double, Winkel in Grad.
 #pragma once
 #include <stdint.h>
+#include "gp.h"
 #include "sgp4/sgp4unit.h"
 #undef pi                                 // das Makro der Bibliothek stört sonst überall
 
@@ -18,15 +19,16 @@ struct Look {
 class Satellite {
 public:
   // Prüft Aufbau, Prüfsummen und Bahn. Bei false bleibt der Satellit unbrauchbar.
-  bool load(const char* line1, const char* line2);
+  bool load(const Elements& e);
+  bool load(const char* line1, const char* line2);    // TLE, für die Vergleichswerte in den Tests
   bool look(double t, const Site& site, Look& out);   // false, wenn die Bahn nicht berechenbar ist
   bool elevation(double t, const Site& site, double& el);
   bool valid() const { return valid_; }
-  long id() const { return rec_.satnum; }
   double epoch() const { return epoch_; }             // Stand der Bahndaten
   double period() const { return period_; }           // Umlaufzeit in s
 
 private:
+  bool ready();
   elsetrec rec_;
   double epoch_ = 0, period_ = 0;
   bool valid_ = false;
@@ -37,7 +39,7 @@ float sunElevation(double t, const Site& site);
 // Ab hier ist der Himmel dunkel genug (bürgerliche Dämmerung) und der Satellit hoch genug
 static constexpr float DARK_SUN_EL = -6, VISIBLE_MIN_EL = 10;
 
-enum class Sight : uint8_t { Visible, Low, Bright, Shadow };   // warum (nicht) zu sehen
+enum class Sight : uint8_t { Visible, Low, Bright, Shadow, Faint };   // warum (nicht) zu sehen
 
 struct Pass {
   static constexpr int POINTS = 49;

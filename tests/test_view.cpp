@@ -5,7 +5,7 @@
 #include <initializer_list>
 #include <memory>
 #include "../sat_tracker/font.h"
-#include "../sat_tracker/sample.h"
+#include "../sat_tracker/fleet.h"
 #include "../sat_tracker/view.h"
 
 static int failed = 0;
@@ -13,15 +13,15 @@ static int failed = 0;
 
 static const double RISE = 1798263456;    // sichtbarer Überflug über Berlin am 26.12.2026
 static View view;
-static Tracker tracker;
+static Fleet fleet;
 // Genau so groß wie das Bild: Der Adress-Sanitizer meldet jeden Schreibzugriff daneben
 static std::unique_ptr<uint16_t[]> px(new uint16_t[View::W * View::H]);
 
-static const Snapshot& at(double t) {
+static Snapshot at(double t) {
   int n = 0;
-  do tracker.work(t, 50); while (tracker.snapshot().state == PassFinder::Running && ++n < 5000);
-  CHECK(n < 5000, "Suche endet nicht");
-  return tracker.snapshot();
+  while (n < Fleet::MAX || (fleet.searching() && n < 50000)) { fleet.work(t, 50); n++; }
+  CHECK(n < 50000, "Suche endet nicht");
+  return fleet.view();
 }
 static void draw(const Snapshot& s, unsigned ms = 0) {
   for (int sc = 0; sc < SCREEN_COUNT; sc++)
@@ -35,9 +35,9 @@ static void draw(const Snapshot& s, unsigned ms = 0) {
 int main() {
   Site berlin;
   berlin.lat = 52.52, berlin.lon = 13.405, berlin.alt = 40;
-  draw(tracker.snapshot());               // ganz ohne Daten
-  CHECK(tracker.load(SAMPLE_NAME, SAMPLE_LINE1, SAMPLE_LINE2, true), "Beispieldaten");
-  tracker.setSite(berlin);
+  draw(fleet.view());                     // ganz ohne Satelliten
+  fleet.loadPresets();
+  fleet.setSite(berlin);
   view.utcOffset = [](double) { return 3600; };
 
   // Vor, während und nach dem Überflug
@@ -62,20 +62,34 @@ int main() {
   // Kein Überflug: vom Südpol aus steigt die ISS nie über den Horizont
   Site pole;
   pole.lat = -90;
-  tracker.setSite(pole);
+  fleet.setSite(pole);
   CHECK(at(RISE).state == PassFinder::None, "Suedpol");
-  draw(tracker.snapshot());
+  draw(fleet.view());
+
+  // Alter der Bahndaten, lange Namen, jeder Satellit
+  fleet.setSite(berlin);
+  for (int i = 0; i < fleet.count(); i++) { fleet.select(i); draw(at(RISE)); }
+  s = at(RISE);
+  s.sample = false;
+  s.epoch = s.now - 86400 * 2.5;
+  CHECK(View::ageDays(s) == 2, "Alter");
+  strcpy(s.name, "WWWWWWWWWWWWWWWWWWWWWWWW");
+  s.epoch = s.now - 86400 * 400;
+  s.automatic = true;
+  draw(s);
+  s.epoch = s.now + 5000;
+  CHECK(View::ageDays(s) == 0, "Daten aus der Zukunft");
 
   // Texte müssen auf den Bildschirm passen
   for (int l = 0; l < 2; l++) {
-    for (Text t : {T_BELOW, T_TOO_BRIGHT, T_IN_SHADOW, T_TOO_LOW, T_SEARCHING, T_NO_PASS, T_NO_DATA})
+    for (Text t : {T_BELOW, T_TOO_BRIGHT, T_IN_SHADOW, T_TOO_LOW, T_FAINT, T_SEARCHING, T_NO_PASS, T_NONE_VISIBLE, T_NO_DATA})
       CHECK(Canvas::width(FONT_SMALL, TEXTS[t][l]) <= 136, "zu lang: %s", TEXTS[t][l]);
     CHECK(Canvas::width(FONT_SMALL, TEXTS[T_VISIBLE][l]) <= 117, "zu lang: %s", TEXTS[T_VISIBLE][l]);
     for (Text t : {T_NEXT_PASS, T_SETS_IN, T_VISIBLE_IN})
       CHECK(Canvas::width(FONT_LABEL, TEXTS[t][l]) <= 136, "zu lang: %s", TEXTS[t][l]);
     CHECK(Canvas::width(FONT_LABEL, TEXTS[T_DISTANCE][l]) <= 69, "zu lang: %s", TEXTS[T_DISTANCE][l]);
     CHECK(Canvas::width(FONT_LABEL, TEXTS[T_SAMPLE][l]) <= 42, "zu lang: %s", TEXTS[T_SAMPLE][l]);
-    for (Text t : {T_NOT_BRIGHT, T_NOT_SHADOW, T_NOT_LOW})
+    for (Text t : {T_NOT_BRIGHT, T_NOT_SHADOW, T_NOT_LOW, T_NOT_FAINT})
       CHECK(Canvas::width(FONT_SMALL, TEXTS[t][l]) <= 200, "zu lang: %s", TEXTS[t][l]);
   }
   CHECK(Canvas::width(FONT_VALUE, "12.345") <= 69, "Entfernung");

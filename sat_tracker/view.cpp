@@ -6,7 +6,7 @@
 
 namespace {
 constexpr uint16_t BG = rgb(0x000000), PANEL = rgb(0x020A08), DISC = rgb(0x000B03), GRID = rgb(0x1C6B38), RIM = rgb(0x2E9A52);
-constexpr uint16_t TEXT = rgb(0xF4F7F5), DIM = rgb(0x7D9488), GREEN = rgb(0x3DF07A), YELLOW = rgb(0xFFC93C), BLUE = rgb(0x6FA8FF);
+constexpr uint16_t TEXT = rgb(0xF4F7F5), DIM = rgb(0x7D9488), GREEN = rgb(0x3DF07A), YELLOW = rgb(0xFFC93C), BLUE = rgb(0x6FA8FF), RED = rgb(0xFF6B5E);
 constexpr float CX = 87, CY = 85, R = 80;
 constexpr float RAD = 0.017453293f;
 constexpr size_t LINE = 64;
@@ -41,7 +41,7 @@ void number(char* out, long v, Lang lang) {          // 27.600 oder 27,600
 
 bool up(const Snapshot& s) { return s.ok && s.look.el > 0; }
 bool visibleNow(const Snapshot& s) {
-  return s.ok && s.look.sunlit && s.look.el >= VISIBLE_MIN_EL && s.sunEl <= DARK_SUN_EL;
+  return s.ok && s.bright && s.look.sunlit && s.look.el >= VISIBLE_MIN_EL && s.sunEl <= DARK_SUN_EL;
 }
 }  // namespace
 
@@ -56,10 +56,23 @@ void View::compass(char* out, float az) const {
   item(out, tr(T_COMPASS), ORDER[int(floorf(az / 45 + 0.5f)) & 7]);
 }
 
+int View::ageDays(const Snapshot& s) {
+  return s.now > s.epoch ? int((s.now - s.epoch) / 86400) : 0;
+}
+
+uint16_t View::ageColor(const Snapshot& s) {
+  const int d = ageDays(s);
+  return d >= STALE_DAYS ? RED : d >= OLD_DAYS ? YELLOW : DIM;
+}
+
 bool View::warning(const Snapshot& s) const {
   if (s.state != PassFinder::Found || s.pass.sight != Sight::Visible) return false;
   const double d = s.pass.visFrom - s.now;
   return d > 0 && d <= warnSeconds;
+}
+
+const char* View::none(const Snapshot& s) const {
+  return tr(s.state != PassFinder::None ? T_SEARCHING : s.onlyVisible ? T_NONE_VISIBLE : T_NO_PASS);
 }
 
 // Kurz vor einem sichtbaren Überflug zählt, ab wann man ihn sieht, sonst Auf- oder Untergang
@@ -99,7 +112,12 @@ void View::radar(Canvas& c, const Snapshot& s, uint32_t ms) {
   }
   clock(t, s.now, false);
   c.text(FONT_SMALL, 3, 12, t, DIM);
-  if (s.sample) c.text(FONT_LABEL, 2, 167, tr(T_SAMPLE), YELLOW);
+  if (s.sample) {
+    c.text(FONT_LABEL, 2, 167, tr(T_SAMPLE), YELLOW);
+  } else if (s.ok) {                                 // Alter der Bahndaten, mit ! wenn sie zu alt sind
+    snprintf(t, sizeof t, "%d %s%s", ageDays(s), tr(T_DAY_UNIT), ageDays(s) >= OLD_DAYS ? " !" : "");
+    c.text(FONT_LABEL, 3, 167, t, ageColor(s));
+  }
 
   // Weg des Überflugs: sichtbarer Teil gelb, Vergangenes kräftig, Kommendes gestrichelt
   if (s.state == PassFinder::Found) {
@@ -147,8 +165,11 @@ void View::details(Canvas& c, const Snapshot& s, uint32_t ms) {
   constexpr int X = 181, X2 = 252, XR = 315;
   c.rect(174, 0, W - 174, H, PANEL);
   c.rect(174, 0, 1, H, GRID, 0.6f);
-  const Font& title = Canvas::width(FONT_TITLE, s.name) <= XR - X ? FONT_TITLE : FONT_VALUE;
-  c.text(title, X, 21, s.name, TEXT);
+  char n[LINE];                                      // rechts oben: Platz in der Liste oder AUTO
+  snprintf(n, sizeof n, "%d/%d", s.index + 1, s.count);
+  const int right = s.count > 1 ? c.text(FONT_LABEL, XR, 11, s.automatic ? tr(T_AUTO) : n, s.automatic ? GREEN : DIM, Align::Right) + 4 : 0;
+  const auto fits = [&](const Font& f) { return Canvas::width(f, s.name) <= XR - X - right; };
+  c.text(fits(FONT_TITLE) ? FONT_TITLE : fits(FONT_VALUE) ? FONT_VALUE : FONT_SMALL, X, 21, s.name, TEXT);
   if (!s.ok) {
     c.text(FONT_SMALL, X, 38, tr(T_NO_DATA), YELLOW);
     return;
@@ -156,7 +177,7 @@ void View::details(Canvas& c, const Snapshot& s, uint32_t ms) {
 
   const bool vis = visibleNow(s);
   const Text state = !up(s) ? T_BELOW : vis ? T_VISIBLE : s.look.el < VISIBLE_MIN_EL ? T_TOO_LOW
-                   : s.sunEl > DARK_SUN_EL ? T_TOO_BRIGHT : T_IN_SHADOW;
+                   : s.sunEl > DARK_SUN_EL ? T_TOO_BRIGHT : !s.look.sunlit ? T_IN_SHADOW : T_FAINT;
   int x = X;
   if (vis) { c.star(X + 6, 34, 6, YELLOW); x += 17; }
   c.text(FONT_SMALL, x, 38, tr(state), vis ? YELLOW : DIM);
@@ -185,7 +206,7 @@ void View::details(Canvas& c, const Snapshot& s, uint32_t ms) {
   c.rect(X, 113, XR - X, 1, GRID, 0.6f);
 
   if (s.state == PassFinder::None || s.state == PassFinder::Running || s.state == PassFinder::Idle) {
-    c.text(FONT_SMALL, X, 134, tr(s.state == PassFinder::None ? T_NO_PASS : T_SEARCHING), DIM);
+    c.text(FONT_SMALL, X, 134, none(s), DIM);
     return;
   }
   const Pass& p = s.pass;
@@ -210,11 +231,17 @@ void View::pass(Canvas& c, const Snapshot& s, uint32_t ms) {
   char t[LINE], a[LINE], b[LINE], line[LINE * 3 + 8];
   clock(t, s.now, true);
   c.text(FONT_SMALL, 310, 18, t, DIM, Align::Right);
-  const int w = c.text(FONT_VALUE, 10, 20, s.name, TEXT);
-  if (s.sample) c.text(FONT_LABEL, 18 + w, 19, tr(T_SAMPLE), YELLOW);
+  int nx = 10 + c.text(Canvas::width(FONT_VALUE, s.name) <= 130 ? FONT_VALUE : FONT_SMALL, 10, 20, s.name, TEXT) + 8;
+  if (s.automatic) nx += c.text(FONT_LABEL, nx, 19, tr(T_AUTO), GREEN) + 8;
+  if (s.sample) {
+    c.text(FONT_LABEL, nx, 19, tr(T_SAMPLE), YELLOW);
+  } else if (s.ok) {
+    snprintf(line, sizeof line, "%s %d %s", tr(T_AGE), ageDays(s), tr(T_DAY_UNIT));
+    c.text(FONT_LABEL, nx, 19, line, ageColor(s));
+  }
   c.rect(10, 27, 300, 1, GRID, 0.6f);
   if (!s.ok || s.state != PassFinder::Found) {
-    c.text(FONT_VALUE, 160, 92, tr(!s.ok ? T_NO_DATA : s.state == PassFinder::None ? T_NO_PASS : T_SEARCHING), DIM, Align::Center);
+    c.text(FONT_VALUE, 160, 92, !s.ok ? tr(T_NO_DATA) : none(s), DIM, Align::Center);
     return;
   }
 
@@ -263,7 +290,7 @@ void View::pass(Canvas& c, const Snapshot& s, uint32_t ms) {
     clock(b, p.visTo, true);
     snprintf(line, sizeof line, "%s %s–%s", tr(T_SEEN), a, b);
   } else {
-    snprintf(line, sizeof line, "%s", tr(p.sight == Sight::Low ? T_NOT_LOW : p.sight == Sight::Shadow ? T_NOT_SHADOW : T_NOT_BRIGHT));
+    snprintf(line, sizeof line, "%s", tr(p.sight == Sight::Low ? T_NOT_LOW : p.sight == Sight::Faint ? T_NOT_FAINT : p.sight == Sight::Shadow ? T_NOT_SHADOW : T_NOT_BRIGHT));
   }
   c.text(FONT_SMALL, x, 153, line, seen ? YELLOW : DIM);
   duration(a, p.set - p.rise, tr(T_DAY_UNIT));

@@ -138,7 +138,7 @@ static void robust() {
   strcpy(bad, b);
   bad[20] = '7';
   CHECK(!s.load(a, bad), "falsche Pruefsumme angenommen");
-  CHECK(s.load(a, b) && s.id() == 25544 && fabs(s.epoch() - 1390256584.0) < 1, "Epoche %.1f", s.epoch());
+  CHECK(s.load(a, b) && fabs(s.epoch() - 1390256584.0) < 1, "Epoche %.1f", s.epoch());
 
   // Vom Nordpol aus steigt die ISS nie über den Horizont: Die Suche muss enden
   PassFinder f;

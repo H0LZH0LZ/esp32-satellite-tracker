@@ -26,10 +26,12 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 button[aria-pressed=true]{background:var(--go);border-color:var(--go);color:#04140a}
 .main{background:var(--star);border-color:var(--star);color:#1d1500}
 .keys button{background:#23262c;border-color:#4a4f59}
+.keys button{touch-action:manipulation;user-select:none;-webkit-user-select:none}
 .keys small{display:block;font-weight:400;color:var(--dim);font-size:13px}
 .panels{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:26px;padding:24px 0}
 .row{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px;margin-bottom:10px}
 label{display:block;font-size:14px;color:var(--dim);margin-bottom:4px}
+.panels section:last-child{grid-column:1/-1}
 output{display:block;font-size:20px;font-weight:600;margin-bottom:10px}
 #lang{width:auto;min-width:56px}
 </style>
@@ -54,6 +56,13 @@ output{display:block;font-size:20px;font-weight:600;margin-bottom:10px}
       <p class="note" id="msg" role="status"></p>
     </section>
     <section>
+      <h2 data-t="sat"></h2>
+      <div class="row"><select id="sat" aria-label="Satellit"></select></div>
+      <label for="min" data-t="min"></label>
+      <div class="row"><select id="min"><option>0°</option><option selected>10°</option><option>20°</option><option>40°</option></select></div>
+      <div class="row"><button id="only" data-t="only" aria-pressed="false"></button></div>
+    </section>
+    <section>
       <h2 data-t="place"></h2>
       <div class="row"><select id="city"></select></div>
       <div class="row">
@@ -75,25 +84,25 @@ output{display:block;font-size:20px;font-weight:600;margin-bottom:10px}
 <script>
 {
   const T = {
-    de: { title: 'Satelliten-Tracker', boot: 'zum nächsten Überflug', key: 'nächste Ansicht', time: 'Zeit', next: 'Zum nächsten Überflug springen',
+    de: { title: 'Satelliten-Tracker', boot: 'nächster Satellit', key: 'nächste Ansicht, lang: Auto-Modus', sat: 'Satellit', auto: 'Auto: immer der nächste Überflug', only: 'Nur sichtbare Überflüge', min: 'Mindesthöhe', time: 'Zeit', next: 'Zum nächsten Überflug springen',
       nextVisible: 'Zum nächsten sichtbaren Überflug', place: 'Standort', lat: 'Breite (Süd negativ)', lon: 'Länge (West negativ)', own: 'Eigene Koordinaten',
       placeNote: 'Uhrzeiten in der Ortszeit des gewählten Standorts, bei eigenen Koordinaten in deiner Zeitzone.',
-      colors: 'Farben der Bahn', c1: 'Gelb:', c1t: 'mit bloßem Auge sichtbar', c2: 'Grün:', c2t: 'in der Sonne, aber der Himmel ist zu hell oder der Satellit zu tief',
+      colors: 'Farben der Bahn', c1: 'Gelb:', c1t: 'mit bloßem Auge sichtbar', c2: 'Grün:', c2t: 'in der Sonne, aber der Himmel ist zu hell oder der Satellit zu tief oder zu lichtschwach',
       c3: 'Blau:', c3t: 'im Erdschatten',
-      data: 'Beispieldaten: echte Bahndaten der ISS vom 25.12.2026, die Uhr der Demo läuft darum in diesem Zeitraum. Norden ist oben und Osten rechts, wie auf einer Landkarte.',
+      data: 'Beispieldaten: echte Bahndaten von CelesTrak vom 23. bis 25.12.2026, die Uhr der Demo läuft darum in diesem Zeitraum. Norden ist oben und Osten rechts, wie auf einer Landkarte.',
       none: 'In den nächsten Tagen gibt es hier keinen passenden Überflug.', bad: 'Bitte Breite von −90 bis 90 und Länge von −180 bis 180 eingeben.', fail: 'Die Demo konnte nicht starten: ' },
-    en: { title: 'Satellite tracker', boot: 'to the next pass', key: 'next view', time: 'Time', next: 'Jump to the next pass',
+    en: { title: 'Satellite tracker', boot: 'next satellite', key: 'next view, hold: auto mode', sat: 'Satellite', auto: 'Auto: always the next pass', only: 'Visible passes only', min: 'Minimum elevation', time: 'Time', next: 'Jump to the next pass',
       nextVisible: 'Jump to the next visible pass', place: 'Location', lat: 'Latitude (south negative)', lon: 'Longitude (west negative)', own: 'Custom coordinates',
       placeNote: 'Times are local to the selected location, or in your time zone for custom coordinates.',
-      colors: 'Track colours', c1: 'Yellow:', c1t: 'visible to the naked eye', c2: 'Green:', c2t: 'sunlit, but the sky is too bright or the satellite too low',
+      colors: 'Track colours', c1: 'Yellow:', c1t: 'visible to the naked eye', c2: 'Green:', c2t: 'sunlit, but the sky is too bright or the satellite too low or too faint',
       c3: 'Blue:', c3t: 'in Earth’s shadow',
-      data: 'Sample data: real ISS orbit data from 25 December 2026, so the demo clock runs in that period. North is up and east is right, as on a map.',
+      data: 'Sample data: real CelesTrak orbit data from 23 to 25 December 2026, so the demo clock runs in that period. North is up and east is right, as on a map.',
       none: 'No matching pass here in the next few days.', bad: 'Please enter a latitude from −90 to 90 and a longitude from −180 to 180.', fail: 'The demo could not start: ' }
   };
   const CITIES = [['Berlin', 52.52, 13.405, 40, 'Europe/Berlin'], ['Hamburg', 53.55, 9.99, 10, 'Europe/Berlin'], ['München', 48.137, 11.575, 520, 'Europe/Berlin'],
     ['Wien', 48.208, 16.373, 170, 'Europe/Vienna'], ['Zürich', 47.377, 8.54, 410, 'Europe/Zurich'], ['London', 51.507, -0.128, 20, 'Europe/London'],
     ['New York', 40.713, -74.006, 10, 'America/New_York'], ['Tokyo', 35.68, 139.69, 40, 'Asia/Tokyo'], ['Sydney', -33.87, 151.21, 20, 'Australia/Sydney']];
-  const SPEEDS = [1, 10, 60, 300], FOUND = 2, NONE = 3, DAYS = 7;
+  const SPEEDS = [1, 10, 60, 300];
   const $ = id => document.getElementById(id);
   const load = (k, d) => { try { return JSON.parse(localStorage.getItem('sat-' + k)) ?? d; } catch (e) { return d; } };
   const save = (k, v) => { try { localStorage.setItem('sat-' + k, JSON.stringify(v)); } catch (e) { /* ohne Speicher geht es auch */ } };
@@ -101,7 +110,7 @@ output{display:block;font-size:20px;font-weight:600;margin-bottom:10px}
   const forced = new URLSearchParams(location.search).get('lang');
   let lang = T[forced] ? forced : load('lang', (navigator.language || 'de').startsWith('de') ? 'de' : 'en');
   if (!T[lang]) lang = 'de';
-  let place = load('place', { city: 0 }), ex, now = 0, speed = 1, screen = 0, last = 0, message = '';
+  let place = load('place', { city: 0 }), ex, now = 0, speed = 1, last = 0, only = false, message = '';
   if (!(CITIES[place.city] || (place.city === -1 && isFinite(place.lat) && isFinite(place.lon)))) place = { city: 0 };
   const zone = () => place.city < 0 ? undefined : CITIES[place.city][4];
 
@@ -134,8 +143,21 @@ output{display:block;font-size:20px;font-weight:600;margin-bottom:10px}
     }));
     $('city').replaceChildren(...CITIES.map((c, i) => new Option(c[0], i)), new Option(T[lang].own, -1));
     $('city').value = place.city;
+    $('sat').setAttribute('aria-label', T[lang].sat);
     say(message);
-    if (ex) ex.lang(lang === 'de' ? 0 : 1);
+    if (!ex) return;
+    ex.lang(lang === 'de' ? 0 : 1);
+    $('sat').replaceChildren(...Array.from({ length: ex.count() }, (_, i) => new Option(str(ex.name(i)), i)), new Option(T[lang].auto, -1));
+    $('sat').value = ex.current();
+  }
+  function str(p) {
+    const u = new Uint8Array(ex.memory.buffer);
+    return new TextDecoder().decode(u.slice(p, u.indexOf(0, p)));
+  }
+  function filter() {
+    ex.filter(parseInt($('min').value), only ? 1 : 0);
+    $('only').setAttribute('aria-pressed', only);
+    say('');
   }
   function site() {
     const c = CITIES[place.city] || ['', place.lat, place.lon, 0];
@@ -145,32 +167,17 @@ output{display:block;font-size:20px;font-weight:600;margin-bottom:10px}
     save('place', place);
     if (ex) ex.site(c[1], c[2], c[3]);
   }
-  function search(t) {   // Suche zu Ende führen: true, wenn ein Überflug gefunden ist
-    do ex.work(t, 2000); while (ex.info(0) < FOUND);
-    return ex.info(0) === FOUND;
-  }
-  function jump(visible) {
-    const from = now;
-    let t = now, ok = search(t);
-    for (let n = 0; ok && n < 200; n++) {
-      const at = (visible ? ex.info(4) : ex.info(1)) - 10;
-      if ((!visible || ex.info(3)) && at > from + 1) {
-        now = at; ex.work(now, 0); say('');
-        return;
-      }
-      t = ex.info(2) + 1;
-      if (t > from + DAYS * 86400) break;
-      ok = search(t);
-    }
-    search(from);
-    say('none');
+  function jump(visible) {   // zehn Sekunden davor; steht die Uhr schon dort, zum übernächsten
+    const t = ex.nextStart(now + 11, visible ? 1 : 0);
+    if (t) now = t - 10;
+    say(t ? '' : 'none');
   }
   function draw(ms) {
     const dt = Math.min(0.25, (ms - last) / 1000);
     last = ms;
     now += dt * speed;
-    if (now > ex.epoch() + 14 * 86400) now = ex.start();   // danach taugen die Bahndaten nichts mehr
-    ex.work(now, 400);
+    if (now > ex.start() + 14 * 86400) now = ex.start();   // danach taugen die Bahndaten nichts mehr
+    for (let i = 0; i < 6; i++) ex.work(now, 200);
     const p = ex.frame(ms);
     $('lcd').getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(ex.memory.buffer, p, 320 * 170 * 4), 320, 170), 0, 0);
     $('clock').textContent = new Date(now * 1000).toLocaleString(lang === 'de' ? 'de-DE' : 'en-GB',
@@ -198,8 +205,18 @@ output{display:block;font-size:20px;font-weight:600;margin-bottom:10px}
     ex.begin();
     now = ex.start();
     texts(); site();
-    $('key').onclick = () => ex.screen(++screen);
-    $('boot').onclick = $('next').onclick = () => jump(false);
+    // KEY wie am Gerät: kurz Ansicht, lang (0,7 s) Auto-Modus
+    let down = 0, long = false;
+    $('key').onpointerdown = () => { long = false; down = setTimeout(() => { long = true; ex.automatic(ex.current() < 0 ? 0 : 1); chosen(); }, 700); };
+    $('key').onpointerup = $('key').onpointerleave = $('key').onpointercancel = () => clearTimeout(down);
+    $('key').oncontextmenu = e => e.preventDefault();
+    $('key').onclick = () => { if (!long) ex.screen(); long = false; };
+    const chosen = () => { $('sat').value = ex.current(); say(''); };
+    $('boot').onclick = () => { ex.next(); chosen(); };
+    $('sat').onchange = () => { const i = +$('sat').value; if (i < 0) ex.automatic(1); else ex.select(i); say(''); };
+    $('min').onchange = filter;
+    $('only').onclick = () => { only = !only; filter(); };
+    $('next').onclick = () => jump(false);
     $('nextVisible').onclick = () => jump(true);
     requestAnimationFrame(t => { last = t; draw(t); });
   }).catch(e => { $('msg').textContent = T[lang].fail + e.message; });

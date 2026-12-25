@@ -5,25 +5,35 @@ Satelliten-Tracker für das LILYGO T-Display-S3: Himmelsradar und Countdown bis 
 Der Auftrag mit Ansichten, Datenquelle und Reihenfolge steht in [`STARTAUFTRAG.md`](STARTAUFTRAG.md).
 Vor der Arbeit lesen und diesen Stand nach jedem Schritt aktualisieren.
 
-## Stand (2026-12-25): Schritt 1 bis 3 fertig, wartet auf Rückmeldung zum Aussehen
+## Stand (2026-12-25): Schritt 1 bis 4 fertig
 
-- **Fertig:** Bahnrechnung (gegen Vallado und Skyfield geprüft), Himmelsradar und Überflug-Countdown für die ISS mit
-  Beispieldaten vom 25.12.2026, Browser-Demo, Firmware-Gerüst ohne WLAN. Firmware baut, **noch nicht am Board getestet**.
-- **Offen:** Schritt 4 (Bahndaten laden und speichern, mehrere Satelliten), 5 (WLAN, Weboberfläche), 6 (Projektseite, Actions), 7.
+- **Fertig:** Bahnrechnung (gegen Vallado und Skyfield geprüft), Himmelsradar und Überflug-Countdown, sechs Satelliten mit Auto-Modus,
+  Sichtbarkeit, Bahndaten laden (HTTPS mit Zertifikatsprüfung) und speichern, Browser-Demo.
+- **Ungeprüft:** Firmware baut, ist aber **noch nicht am Board getestet**. Der Abruf hat auf dem ESP32 noch nie stattgefunden,
+  weil die WLAN-Einrichtung fehlt; getestet sind am PC das CSV-Lesen und die Abrufregeln.
+- **Offen:** Schritt 5 (WLAN, Weboberfläche, Einstellungen; BOOT lang = WLAN-Info), 6 (Projektseite, Actions), 7 (Weltkarte, Liste).
 
 | Datei | Inhalt |
 |---|---|
+| `sat_tracker/gp.*` | Bahndaten im CSV-Format lesen |
 | `sat_tracker/orbit.*` | Position, Sonnenstand, `PassFinder` (Suche in kleinen Schritten, mit Sichtbarkeitsfenster) |
-| `sat_tracker/tracker.*` | ein Satellit; Ergebnis als `Snapshot`, den die Anzeige als Kopie bekommt |
-| `sat_tracker/view.*`, `gfx.*`, `texts.h` | Ansichten, Zeichnen, Texte DE/EN; ohne Arduino |
+| `sat_tracker/tracker.*`, `fleet.*` | ein Satellit / alle Satelliten mit Auswahl und Auto-Modus; Ergebnis als `Snapshot` für die Anzeige |
+| `sat_tracker/presets.h` | Vorauswahl mit Beispieldaten |
+| `sat_tracker/planner.*` | wann geladen wird, hält die Regeln von CelesTrak ein |
+| `sat_tracker/view.*`, `gfx.*`, `texts.h` | Ansichten, Zeichnen, Texte DE/EN |
+| `sat_tracker/fetch.*`, `store.*`, `ca_certs.h` | nur Firmware: Abruf, Flash, Stammzertifikate |
 | `sat_tracker/sgp4/` | fremder Rechenkern mit zwei Korrekturen, siehe `HERKUNFT.md` dort |
-| `sat_tracker/sample.h` | Beispieldaten, werden mit Schritt 4 ersetzt |
 | `emu/`, `web/demo.html`, `tools/build_demo.py` | Demo als eine Datei `build/demo/index.html` |
 | `tests/run.sh`, `tests/test_demo.js` | Prüfungen am PC und in Chromium |
 
 Erkenntnisse:
-- `celestrak.org` ist seit 25.12.2026 in der Umgebung „Default“ freigegeben. Der Abruf der ISS im TLE-Format klappte, mehrere andere
-  Verbindungen brachen ab. Noch zu tun: Abfrageregeln lesen, CSS (48274), Hubble (20580) und weitere Satelliten im TLE-Format prüfen.
+- **CelesTrak:** neue Daten höchstens alle 2 Stunden, tatsächlich 2- bis 3-mal am Tag. Zweite Abfrage derselben Daten gibt 403.
+  403 und 404 nie wiederholen; ab 50 Fehlern in 2 Stunden wird die Adresse gesperrt. Nur eine Nummer je Abfrage (`CATNR`).
+- Seit 11.07.2026 bekommen neue Objekte sechsstellige Nummern, die es nicht als TLE gibt. Darum `FORMAT=CSV`.
+- `celestrak.org` ist in der Umgebung „Default“ freigegeben, Verbindungen brechen dort aber oft ab. Aussteller des Zertifikats ist Sectigo.
+- Gerechnet wird unter `fleetLock`, das kann dauern. Die Anzeige liest nur die Kopie `shared` und wartet nie darauf.
+- NOAA-15, -18 und -19 sind seit 2025 abgeschaltet. Meteor M2-4, SO-50 und RS-44 waren im Dezember 2026 laut Websuche aktiv.
+- `bright` in `presets.h`: nur ISS, Tiangong und Hubble sieht man mit bloßem Auge, die anderen gelten nie als sichtbar.
 - SGP4 immer mit WGS72 und Modus `i` rechnen, sonst passen die Prüfdaten nicht.
 - Auf dem Board rechnet eine eigene Task auf Kern 0, gezeichnet wird auf Kern 1. `double` läuft auf dem S3 in Software;
   die echte Rechenzeit gibt die Firmware beim Start seriell aus und ist noch nicht gemessen.

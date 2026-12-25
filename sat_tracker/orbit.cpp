@@ -27,7 +27,31 @@ bool Satellite::load(const char* line1, const char* line2) {
   memset(&rec_, 0, sizeof rec_);
   twoline2rv(a, b, 'i', wgs72, rec_);     // TLE sind für WGS72 gerechnet
   if (rec_.error || !(rec_.no > 0)) return false;
-  epoch_  = (rec_.jdsatepoch - 2440587.5) * 86400.0;
+  epoch_ = (rec_.jdsatepoch - 2440587.5) * 86400.0;
+  return ready();
+}
+
+bool Satellite::load(const Elements& e) {
+  valid_ = false;
+  if (!e.id) return false;
+  memset(&rec_, 0, sizeof rec_);
+  rec_.satnum     = long(e.id);
+  rec_.jdsatepoch = julian(e.epoch);
+  rec_.bstar      = e.bstar;
+  rec_.ecco       = e.ecc;
+  rec_.inclo      = e.incl * DEG;
+  rec_.nodeo      = e.raan * DEG;
+  rec_.argpo      = e.argp * DEG;
+  rec_.mo         = e.ma * DEG;
+  rec_.no         = e.meanMotion * 2 * PI_ / 1440;
+  sgp4init(wgs72, 'i', rec_.satnum, rec_.jdsatepoch - 2433281.5, rec_.bstar, rec_.ecco, rec_.argpo, rec_.inclo, rec_.mo,
+           rec_.no, rec_.nodeo, rec_);
+  epoch_ = e.epoch;
+  return !rec_.error && rec_.no > 0 && ready();
+}
+
+// Bahn ist eingerichtet: Umlaufzeit bestimmen und einmal probeweise rechnen
+bool Satellite::ready() {
   period_ = 2 * PI_ / rec_.no * 60;
   double r[3], v[3];
   valid_ = sgp4(wgs72, rec_, 0, r, v) && !rec_.error;

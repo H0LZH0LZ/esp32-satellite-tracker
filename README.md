@@ -2,13 +2,14 @@
 
 🇩🇪 **Deutsch** · 🇬🇧 [English](README.en.md)
 
-Satelliten-Tracker für das **LILYGO T-Display-S3**: Er zeigt, wo die ISS gerade am Himmel steht
-und wann der nächste Überflug kommt. Die Bahn berechnet das Gerät selbst.
+Satelliten-Tracker für das **LILYGO T-Display-S3**: Er zeigt, wo die ISS und andere Satelliten
+gerade am Himmel stehen und wann der nächste Überflug kommt. Die Bahn berechnet das Gerät selbst.
 
 ![Überflug der ISS im Zeitraffer](docs/img/ueberflug.gif)
 
-> **Stand:** Vorschau. Himmelsradar und Countdown laufen mit gekennzeichneten **Beispieldaten** der ISS vom 25.12.2026.
-> WLAN, aktuelle Bahndaten und weitere Satelliten folgen. Die Firmware baut, ist aber noch nicht am Board getestet.
+> **Stand:** Vorschau. Himmelsradar und Countdown laufen mit gekennzeichneten **Beispieldaten** von Ende Dezember 2026.
+> Das Laden frischer Bahndaten ist eingebaut, braucht aber noch die WLAN-Einrichtung, die als Nächstes folgt.
+> Die Firmware baut, ist aber noch nicht am Board getestet.
 > Der Plan steht im [Startauftrag](STARTAUFTRAG.md).
 
 | Himmelsradar | Nächster Überflug |
@@ -18,14 +19,34 @@ und wann der nächste Überflug kommt. Die Bahn berechnet das Gerät selbst.
 - **Himmelsradar:** Norden oben, Osten rechts wie auf einer Landkarte. Der Rand ist der Horizont, die Mitte der Punkt über dir.
 - **Farben der Bahn:** Gelb ist mit bloßem Auge sichtbar, Grün von der Sonne beschienen, aber bei zu hellem Himmel oder zu tief, Blau im Erdschatten.
 - **Sichtbar** heißt: Der Satellit ist beschienen, steht mindestens 10° hoch und die Sonne mindestens 6° unter dem Horizont.
+- **Auto-Modus:** zeigt immer den Satelliten, der als Nächstes kommt oder gerade überfliegt.
 - Fünf Minuten vor einem sichtbaren Überflug blinkt der Countdown.
 
-## Tasten (vorläufig)
+## Satelliten
 
-| Taste | kurz |
-|---|---|
-| KEY | nächste Ansicht |
-| BOOT | zum nächsten Überflug springen, solange Beispieldaten laufen |
+| Satellit | Nummer | mit bloßem Auge | |
+|---|---|---|---|
+| ISS | 25544 | ja | Raumstation |
+| Tiangong | 48274 | ja | chinesische Raumstation |
+| Hubble | 20580 | ja | steigt nördlich von etwa 51° Breite nie über den Horizont |
+| Meteor M2-4 | 59051 | nein | Wetterbilder auf 137 MHz |
+| SO-50 | 27607 | nein | Amateurfunk, FM |
+| RS-44 | 44909 | nein | Amateurfunk, Lineartransponder |
+
+Bis zu zwölf sind möglich. Weitere lassen sich später im Browser über ihre Katalognummer hinzufügen.
+
+## Bahndaten
+
+Sie kommen als CSV von [CelesTrak](https://celestrak.org), je Satellit höchstens zweimal am Tag, und bleiben im Flash.
+Bei Fehlern wartet das Gerät immer länger, auch über einen Neustart hinweg, damit CelesTrak die Adresse nicht sperrt.
+Das Alter der Daten steht auf dem Display: ab 7 Tagen gelb, ab 21 Tagen rot.
+
+## Tasten
+
+| Taste | kurz | lang |
+|---|---|---|
+| KEY | nächste Ansicht | Auto-Modus ein und aus |
+| BOOT | nächster Satellit | – |
 
 ## Bauen und prüfen
 

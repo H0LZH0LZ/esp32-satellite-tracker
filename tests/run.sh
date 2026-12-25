@@ -9,9 +9,16 @@ cxx="${CXX:-g++}"
 for f in sgp4unit sgp4io sgp4ext sgp4coord; do   # fremder Code: ohne Warnungen
   "$cxx" "${flags[@]}" -w -c -o "$out/$f.o" "sat_tracker/sgp4/$f.cpp"
 done
-"$cxx" "${flags[@]}" "${own[@]}" -o "$out/orbit" tests/test_orbit.cpp sat_tracker/orbit.cpp "$out"/*.o
-"$out/orbit"
-if [ -f tests/test_view.cpp ]; then
-  "$cxx" "${flags[@]}" "${own[@]}" -o "$out/view" tests/test_view.cpp sat_tracker/{orbit,tracker,gfx,view}.cpp "$out"/*.o
-  "$out/view"
-fi
+pids=()
+build() {   # Test und Quellen, alle gleichzeitig
+  local t=$1; shift
+  { "$cxx" "${flags[@]}" "${own[@]}" -o "$out/$t" "tests/test_$t.cpp" "${@/#/sat_tracker/}" "$out"/sgp4*.o && "$out/$t" > "$out/$t.log" 2>&1; } &
+  pids+=($!)
+}
+build orbit orbit.cpp
+build data gp.cpp orbit.cpp tracker.cpp fleet.cpp planner.cpp
+build view gp.cpp orbit.cpp tracker.cpp fleet.cpp gfx.cpp view.cpp
+bad=0
+for p in "${pids[@]}"; do wait "$p" || bad=1; done
+cat "$out"/*.log
+exit $bad

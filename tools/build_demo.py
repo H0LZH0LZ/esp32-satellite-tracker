@@ -19,7 +19,7 @@ def main():
     out = ROOT / "build/demo"
     out.mkdir(parents=True, exist_ok=True)
     zig = os.environ.get("ZIG", f"{sys.executable} -m ziglang").split()
-    code = [ROOT / "sat_tracker" / f"{n}.cpp" for n in ("orbit", "tracker", "gfx", "view")]
+    code = [ROOT / "sat_tracker" / f"{n}.cpp" for n in ("gp", "orbit", "tracker", "fleet", "gfx", "view")]
     wasm = ROOT / "build/sat.wasm"
     subprocess.run([*zig, "c++", "-target", "wasm32-wasi", "-O2", "-std=c++17", "-fno-exceptions", "-fno-rtti", "-mexec-model=reactor",
                     "-w", "-Wl,--strip-all", "-o", wasm, ROOT / "emu/emu.cpp", *code, *sorted((ROOT / "sat_tracker/sgp4").glob("*.cpp"))], check=True)

@@ -2,13 +2,14 @@
 
 🇩🇪 [Deutsch](README.md) · 🇬🇧 **English**
 
-Satellite tracker for the **LILYGO T-Display-S3**: it shows where the ISS is in the sky right now
-and when the next pass is due. The device calculates the orbit itself.
+Satellite tracker for the **LILYGO T-Display-S3**: it shows where the ISS and other satellites
+are in the sky right now and when the next pass is due. The device calculates the orbit itself.
 
 ![ISS pass in time lapse](docs/img/ueberflug.gif)
 
-> **Status:** preview. Sky radar and countdown run on labelled ISS **sample data** from 25 December 2026.
-> Wi-Fi, current orbit data and more satellites will follow. The firmware builds but has not been tested on the board yet.
+> **Status:** preview. Sky radar and countdown run on labelled **sample data** from late December 2026.
+> Downloading fresh orbit data is built in but still needs the Wi-Fi setup, which comes next.
+> The firmware builds but has not been tested on the board yet.
 > The plan is in the [project brief](STARTAUFTRAG.md) (German).
 
 | Sky radar | Next pass |
@@ -18,14 +19,34 @@ and when the next pass is due. The device calculates the orbit itself.
 - **Sky radar:** north is up and east is right, as on a map. The rim is the horizon, the centre is the point above you.
 - **Track colours:** yellow is visible to the naked eye, green is sunlit but the sky is too bright or the satellite too low, blue is in Earth's shadow.
 - **Visible** means the satellite is sunlit and at least 10° high while the sun is at least 6° below the horizon.
+- **Auto mode:** always shows the satellite that is passing over now or comes next.
 - The countdown blinks for five minutes before a visible pass.
 
-## Buttons (provisional)
+## Satellites
 
-| Button | short press |
-|---|---|
-| KEY | next view |
-| BOOT | jump to the next pass while sample data is in use |
+| Satellite | Number | naked eye | |
+|---|---|---|---|
+| ISS | 25544 | yes | space station |
+| Tiangong | 48274 | yes | Chinese space station |
+| Hubble | 20580 | yes | never rises above the horizon north of about 51° latitude |
+| Meteor M2-4 | 59051 | no | weather images on 137 MHz |
+| SO-50 | 27607 | no | amateur radio, FM |
+| RS-44 | 44909 | no | amateur radio, linear transponder |
+
+Up to twelve are possible. Later you can add more in the browser by catalogue number.
+
+## Orbit data
+
+It comes as CSV from [CelesTrak](https://celestrak.org), at most twice a day per satellite, and is kept in flash.
+After errors the device waits longer and longer, even across restarts, so that CelesTrak does not block the address.
+The display shows the age of the data: yellow from 7 days, red from 21 days.
+
+## Buttons
+
+| Button | short press | long press |
+|---|---|---|
+| KEY | next view | auto mode on and off |
+| BOOT | next satellite | – |
 
 ## Build and test
 

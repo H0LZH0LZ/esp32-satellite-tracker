@@ -15,10 +15,11 @@ ROOT = Path(__file__).resolve().parent.parent
 W, H = 320, 170
 RISE = 1798263456                        # sichtbarer Überflug am 26.12.2026 über Berlin
 RADAR, PASS = 0, 1
-SCENES = {                               # Name: (Zeit, Animation in ms, Ansicht)
+SCENES = {                               # Name: (Zeit, Animation in ms, Ansicht[, Satellit, -1 = Auto-Modus])
     "radar": (RISE + 300, 500, RADAR),
     "radar-warten": (RISE - 1500, 500, RADAR),
     "ueberflug": (RISE - 1500, 500, PASS),
+    "auto": (RISE + 1500, 500, RADAR, -1),
 }
 
 
@@ -40,16 +41,16 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as tmp:
         exe = str(Path(tmp, "render"))
-        code = [ROOT / "sat_tracker" / f"{n}.cpp" for n in ("orbit", "tracker", "gfx", "view")]
+        code = [ROOT / "sat_tracker" / f"{n}.cpp" for n in ("gp", "orbit", "tracker", "fleet", "gfx", "view")]
         subprocess.run([os.environ.get("CXX", "g++"), "-std=c++17", "-O2", "-w", "-o", exe, ROOT / "tools/render.cpp",
                         *code, *sorted((ROOT / "sat_tracker/sgp4").glob("*.cpp"))], check=True)
-        jobs = [(*s, lang) for s in SCENES.values() for lang in (0, 1)]
+        jobs = [(*s[:3], lang, *(s[3:] or (0,))) for s in SCENES.values() for lang in (0, 1)]
         names = [n + suffix for n in SCENES for suffix in ("", "-en")]
         for name, img in zip(names, render(exe, jobs)):
             img.resize((W * 3, H * 3), Image.NEAREST).save(out / f"{name}.png", optimize=True)
         # GIF: Vorwarnung, dann der ganze Überflug im Zeitraffer
-        jobs = [(RISE + 215 - 12 + i / 10, i * 100, PASS, 0) for i in range(0, 30)]
-        jobs += [(RISE - 10 + i * 5, i * 100, RADAR, 0) for i in range(0, 134)]
+        jobs = [(RISE + 215 - 12 + i / 10, i * 100, PASS, 0, 0) for i in range(0, 30)]
+        jobs += [(RISE - 10 + i * 5, i * 100, RADAR, 0, 0) for i in range(0, 134)]
         seq = [f.resize((W * 2, H * 2), Image.NEAREST) for f in render(exe, jobs)]
         sample = Image.new("RGB", (W * 2, H * 2 * 6))
         for k in range(6):
