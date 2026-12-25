@@ -1,0 +1,272 @@
+#include "view.h"
+#include <math.h>
+#include <stdio.h>
+#include <string.h>
+#include "font.h"
+
+namespace {
+constexpr uint16_t BG = rgb(0x000000), PANEL = rgb(0x020A08), DISC = rgb(0x000B03), GRID = rgb(0x1C6B38), RIM = rgb(0x2E9A52);
+constexpr uint16_t TEXT = rgb(0xF4F7F5), DIM = rgb(0x7D9488), GREEN = rgb(0x3DF07A), YELLOW = rgb(0xFFC93C), BLUE = rgb(0x6FA8FF);
+constexpr float CX = 87, CY = 85, R = 80;
+constexpr float RAD = 0.017453293f;
+constexpr size_t LINE = 64;
+
+// n-ter Eintrag einer mit ; getrennten Liste
+void item(char* out, const char* list, int n) {
+  while (n && *list) if (*list++ == ';') n--;
+  size_t i = 0;
+  while (*list && *list != ';' && i < 15) out[i++] = *list++;
+  out[i] = 0;
+}
+
+void sky(float az, float el, float& x, float& y) {   // Norden oben, Osten rechts, Zenit in der Mitte
+  const float r = R * (90 - el) / 90;
+  x = CX + r * sinf(az * RAD);
+  y = CY - r * cosf(az * RAD);
+}
+
+void duration(char* out, double sec, const char* dayUnit) {   // 4:05, 1:02:03 oder 2 T 03:04:05
+  const long s = long(sec < 0 ? 0 : sec);
+  const long d = s / 86400;
+  const int h = int(s / 3600 % 24), m = int(s / 60 % 60), r = int(s % 60);
+  if (d) snprintf(out, LINE, "%ld %s %02d:%02d:%02d", d, dayUnit, h, m, r);
+  else if (h) snprintf(out, LINE, "%d:%02d:%02d", h, m, r);
+  else snprintf(out, LINE, "%d:%02d", m, r);
+}
+
+void number(char* out, long v, Lang lang) {          // 27.600 oder 27,600
+  if (v < 1000) snprintf(out, LINE, "%ld", v);
+  else snprintf(out, LINE, "%ld%c%03ld", v / 1000, lang == DE ? '.' : ',', v % 1000);
+}
+
+bool up(const Snapshot& s) { return s.ok && s.look.el > 0; }
+bool visibleNow(const Snapshot& s) {
+  return s.ok && s.look.sunlit && s.look.el >= VISIBLE_MIN_EL && s.sunEl <= DARK_SUN_EL;
+}
+}  // namespace
+
+void View::clock(char* out, double t, bool seconds) const {
+  const long s = long(fmod(local(t), 86400));
+  if (seconds) snprintf(out, LINE, "%02ld:%02ld:%02ld", s / 3600, s / 60 % 60, s % 60);
+  else snprintf(out, LINE, "%02ld:%02ld", s / 3600, s / 60 % 60);
+}
+
+void View::compass(char* out, float az) const {
+  static const int ORDER[8] = {0, 4, 1, 5, 2, 6, 3, 7};   // N NO O SO S SW W NW
+  item(out, tr(T_COMPASS), ORDER[int(floorf(az / 45 + 0.5f)) & 7]);
+}
+
+bool View::warning(const Snapshot& s) const {
+  if (s.state != PassFinder::Found || s.pass.sight != Sight::Visible) return false;
+  const double d = s.pass.visFrom - s.now;
+  return d > 0 && d <= warnSeconds;
+}
+
+// Kurz vor einem sichtbaren Überflug zählt, ab wann man ihn sieht, sonst Auf- oder Untergang
+double View::countdown(const Snapshot& s) const {
+  return (warning(s) ? s.pass.visFrom : s.now >= s.pass.rise ? s.pass.set : s.pass.rise) - s.now;
+}
+
+void View::render(const Snapshot& s, uint32_t ms, uint16_t* px) {
+  Canvas c(px, W, H);
+  c.fill(BG);
+  if (screen == SCREEN_PASS) {
+    pass(c, s, ms);
+  } else {
+    radar(c, s, ms);
+    details(c, s, ms);
+  }
+}
+
+// ---------------------------------------------------------------- Himmelsradar
+
+void View::radar(Canvas& c, const Snapshot& s, uint32_t ms) {
+  c.disc(CX, CY, R, DISC);
+  c.ring(CX, CY, R / 3, 1, GRID, 0.55f);     // 60 Grad
+  c.ring(CX, CY, R * 2 / 3, 1, GRID, 0.55f); // 30 Grad
+  c.line(CX - R, CY, CX + R, CY, 1, GRID, 0.4f);
+  c.line(CX, CY - R, CX, CY + R, 1, GRID, 0.4f);
+  for (int a = 0; a < 360; a += 30) {
+    const float sx = sinf(a * RAD), sy = cosf(a * RAD);
+    c.line(CX + sx * (R - 4), CY - sy * (R - 4), CX + sx * R, CY - sy * R, 1, RIM);
+  }
+  c.ring(CX, CY, R, 2, RIM);
+  char t[LINE];
+  for (int i = 0; i < 4; i++) {
+    static const int DX[4] = {0, 1, 0, -1}, DY[4] = {-1, 0, 1, 0};
+    item(t, tr(T_COMPASS), i);
+    c.text(FONT_LABEL, int(CX) + DX[i] * 68, int(CY) + DY[i] * 68 + 4, t, i ? DIM : TEXT, Align::Center);
+  }
+  clock(t, s.now, false);
+  c.text(FONT_SMALL, 3, 12, t, DIM);
+  if (s.sample) c.text(FONT_LABEL, 2, 167, tr(T_SAMPLE), YELLOW);
+
+  // Weg des Überflugs: sichtbarer Teil gelb, Vergangenes kräftig, Kommendes gestrichelt
+  if (s.state == PassFinder::Found) {
+    const Pass& p = s.pass;
+    const double d = (p.set - p.rise) / (Pass::POINTS - 1);
+    float x0, y0, x1, y1;
+    sky(p.az[0], p.el[0], x0, y0);
+    for (int i = 1; i < Pass::POINTS; i++, x0 = x1, y0 = y1) {
+      sky(p.az[i], p.el[i], x1, y1);
+      const double t0 = p.rise + d * (i - 1);
+      const bool past = t0 + d <= s.now, vis = p.sight == Sight::Visible && t0 + d > p.visFrom && t0 < p.visTo;
+      const uint16_t col = vis ? YELLOW : p.sunlit[i] ? GREEN : BLUE;
+      if (past) c.line(x0, y0, x1, y1, 2, col);
+      else if (t0 < s.now) {                         // Abschnitt, in dem er gerade steht
+        const float f = float((s.now - t0) / d);
+        c.line(x0, y0, x0 + (x1 - x0) * f, y0 + (y1 - y0) * f, 2, col);
+      } else if (i & 1) c.line(x0, y0, x1, y1, 1.4f, col, 0.75f);
+    }
+    // Pfeilspitze am Ende zeigt die Flugrichtung
+    float bx, by;
+    sky(p.az[Pass::POINTS - 3], p.el[Pass::POINTS - 3], bx, by);
+    const float l = hypotf(x0 - bx, y0 - by), ux = l > 0 ? (x0 - bx) / l : 0, uy = l > 0 ? (y0 - by) / l : 0;
+    c.triangle(x0, y0, x0 - ux * 7 - uy * 3.5f, y0 - uy * 7 + ux * 3.5f, x0 - ux * 7 + uy * 3.5f, y0 - uy * 7 - ux * 3.5f,
+               p.sight == Sight::Visible ? YELLOW : GREEN);
+  }
+
+  if (!s.ok) return;
+  float x, y;
+  if (up(s)) {
+    const uint16_t col = visibleNow(s) ? YELLOW : s.look.sunlit ? GREEN : BLUE;
+    const float pulse = (ms % 1600) / 1600.0f;
+    sky(s.look.az, s.look.el, x, y);
+    c.ring(x, y, 4 + pulse * 9, 1.2f, col, 1 - pulse);
+    c.disc(x, y, 5.2f, BG);
+    c.disc(x, y, 3.8f, TEXT);
+    c.disc(x, y, 2.2f, col);
+  } else {                                           // unter dem Horizont: nur die Richtung am Rand
+    sky(s.look.az, 0, x, y);
+    c.disc(x, y, 3.5f, BG);
+    c.ring(x, y, 3, 1.2f, DIM);
+  }
+}
+
+void View::details(Canvas& c, const Snapshot& s, uint32_t ms) {
+  constexpr int X = 181, X2 = 252, XR = 315;
+  c.rect(174, 0, W - 174, H, PANEL);
+  c.rect(174, 0, 1, H, GRID, 0.6f);
+  const Font& title = Canvas::width(FONT_TITLE, s.name) <= XR - X ? FONT_TITLE : FONT_VALUE;
+  c.text(title, X, 21, s.name, TEXT);
+  if (!s.ok) {
+    c.text(FONT_SMALL, X, 38, tr(T_NO_DATA), YELLOW);
+    return;
+  }
+
+  const bool vis = visibleNow(s);
+  const Text state = !up(s) ? T_BELOW : vis ? T_VISIBLE : s.look.el < VISIBLE_MIN_EL ? T_TOO_LOW
+                   : s.sunEl > DARK_SUN_EL ? T_TOO_BRIGHT : T_IN_SHADOW;
+  int x = X;
+  if (vis) { c.star(X + 6, 34, 6, YELLOW); x += 17; }
+  c.text(FONT_SMALL, x, 38, tr(state), vis ? YELLOW : DIM);
+  c.rect(X, 45, XR - X, 1, GRID, 0.6f);
+
+  char t[LINE], u[16];
+  const auto cell = [&](int cx, int cy, Text label, const char* value, const char* unit) {
+    c.text(FONT_LABEL, cx, cy, tr(label), DIM);
+    const int w = c.text(FONT_VALUE, cx, cy + 16, value, TEXT);
+    if (unit[0]) c.text(FONT_SMALL, cx + w + 3, cy + 16, unit, DIM);
+  };
+  snprintf(t, sizeof t, "%.0f°", s.look.el);
+  cell(X, 57, T_ALTITUDE, strcmp(t, "-0°") ? t : "0°", "");
+  const float ax = X + Canvas::width(FONT_VALUE, t) + 8, ay = 67;
+  if (s.rising) c.triangle(ax - 4, ay + 3, ax + 4, ay + 3, ax, ay - 4, GREEN);
+  else          c.triangle(ax - 4, ay - 3, ax + 4, ay - 3, ax, ay + 4, DIM);
+  snprintf(t, sizeof t, "%d°", int(s.look.az + 0.5f) % 360);
+  compass(u, s.look.az);
+  cell(X2, 57, T_DIRECTION, t, u);
+  number(t, lroundf(s.look.range), lang);
+  cell(X, 88, T_DISTANCE, t, "");
+  c.text(FONT_SMALL, X + Canvas::width(FONT_VALUE, t) + 3, 104, s.look.range < 9999.5f ? "km" : "", DIM);
+  number(t, lroundf(s.look.speed * 36) * 100, lang);   // auf 100 km/h gerundet
+  cell(X2, 88, T_SPEED, t, "");
+  c.text(FONT_LABEL, XR, 88, "km/h", DIM, Align::Right);
+  c.rect(X, 113, XR - X, 1, GRID, 0.6f);
+
+  if (s.state == PassFinder::None || s.state == PassFinder::Running || s.state == PassFinder::Idle) {
+    c.text(FONT_SMALL, X, 134, tr(s.state == PassFinder::None ? T_NO_PASS : T_SEARCHING), DIM);
+    return;
+  }
+  const Pass& p = s.pass;
+  const bool running = s.now >= p.rise, seen = p.sight == Sight::Visible;
+  const bool warn = warning(s), blink = warn && ms % 1000 < 500;
+  c.text(FONT_LABEL, X, 126, tr(warn ? T_VISIBLE_IN : running ? T_SETS_IN : T_NEXT_PASS), DIM);
+  duration(t, countdown(s), tr(T_DAY_UNIT));
+  if (blink) c.rect(175, 130, W - 175, 21, YELLOW);
+  c.text(FONT_TITLE, X, 148, t, blink ? BG : seen ? YELLOW : TEXT);
+  // Letzte Zeile: Beginn und größte Höhe, Stern bei sichtbarem Überflug
+  char a[LINE], line[LINE + 32];
+  clock(a, p.rise, false);
+  snprintf(line, sizeof line, "%s · max. %.0f°", a, p.maxEl);
+  c.text(FONT_SMALL, X, 164, line, DIM);
+  if (seen) c.star(XR - 13, 159, 7, YELLOW);
+}
+
+// ---------------------------------------------------------------- Nächster Überflug
+
+void View::pass(Canvas& c, const Snapshot& s, uint32_t ms) {
+  c.rect(0, 0, W, H, PANEL);
+  char t[LINE], a[LINE], b[LINE], line[LINE * 3 + 8];
+  clock(t, s.now, true);
+  c.text(FONT_SMALL, 310, 18, t, DIM, Align::Right);
+  const int w = c.text(FONT_VALUE, 10, 20, s.name, TEXT);
+  if (s.sample) c.text(FONT_LABEL, 18 + w, 19, tr(T_SAMPLE), YELLOW);
+  c.rect(10, 27, 300, 1, GRID, 0.6f);
+  if (!s.ok || s.state != PassFinder::Found) {
+    c.text(FONT_VALUE, 160, 92, tr(!s.ok ? T_NO_DATA : s.state == PassFinder::None ? T_NO_PASS : T_SEARCHING), DIM, Align::Center);
+    return;
+  }
+
+  const Pass& p = s.pass;
+  const bool running = s.now >= p.rise, seen = p.sight == Sight::Visible;
+  const bool warn = warning(s), blink = warn && ms % 1000 < 500;
+  // Überschrift, an einem anderen Tag mit Datum
+  const long day = long(floor(local(p.rise) / 86400)), today = long(floor(local(s.now) / 86400));
+  if (warn || running || day == today) {
+    snprintf(line, sizeof line, "%s", tr(warn ? T_VISIBLE_IN : running ? T_PASS_NOW : T_NEXT_PASS));
+  } else {
+    item(a, tr(T_DAYS), int((day + 4) % 7));         // 1.1.1970 war ein Donnerstag
+    long z = day + 719468, era = z / 146097, doe = z - era * 146097;   // Tageszahl in Datum
+    long yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365, doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    const int mp = int((5 * doy + 2) / 153), dd = int(doy - (153 * mp + 2) / 5 + 1), mm = mp < 10 ? mp + 3 : mp - 9;
+    if (lang == DE) snprintf(line, sizeof line, "%s · %s %d.%d.", tr(T_NEXT_PASS), a, dd, mm);
+    else snprintf(line, sizeof line, "%s · %s %d/%d", tr(T_NEXT_PASS), a, mm, dd);
+  }
+  c.text(FONT_LABEL, 160, 40, line, DIM, Align::Center);
+
+  if (blink) c.rect(0, 45, W, 40, YELLOW);
+  const double left = countdown(s);
+  duration(t, left, tr(T_DAY_UNIT));
+  c.text(left < 86400 ? FONT_BIG : FONT_TITLE, 160, left < 86400 ? 80 : 73, t, blink ? BG : seen ? YELLOW : TEXT, Align::Center);
+
+  const auto column = [&](int x, Text label, double when, float az, float el) {
+    c.text(FONT_LABEL, x, 98, tr(label), DIM, Align::Center);
+    clock(a, when, true);
+    c.text(FONT_VALUE, x, 114, a, TEXT, Align::Center);
+    compass(b, az);
+    if (el > 0) snprintf(t, sizeof t, "%.0f° · %s", el, b);
+    else snprintf(t, sizeof t, "%.0f° %s", az, b);
+    c.text(FONT_SMALL, x, 128, t, el > 0 ? GREEN : DIM, Align::Center);
+  };
+  column(58, T_START, p.rise, p.riseAz, 0);
+  column(160, T_PEAK, p.top, p.topAz, p.maxEl);
+  column(262, T_END, p.set, p.setAz, 0);
+
+  // Fußzeile: Sichtbarkeit und Dauer
+  c.rect(10, 137, 300, 24, seen ? YELLOW : GRID, seen ? 0.16f : 0.22f);
+  int x = 18;
+  if (seen) {
+    c.star(23, 149, 8, YELLOW);
+    x = 36;
+    clock(a, p.visFrom, true);
+    clock(b, p.visTo, true);
+    snprintf(line, sizeof line, "%s %s–%s", tr(T_SEEN), a, b);
+  } else {
+    snprintf(line, sizeof line, "%s", tr(p.sight == Sight::Low ? T_NOT_LOW : p.sight == Sight::Shadow ? T_NOT_SHADOW : T_NOT_BRIGHT));
+  }
+  c.text(FONT_SMALL, x, 153, line, seen ? YELLOW : DIM);
+  duration(a, p.set - p.rise, tr(T_DAY_UNIT));
+  snprintf(line, sizeof line, "%s %s", tr(T_DURATION), a);
+  c.text(FONT_SMALL, 304, 153, line, DIM, Align::Right);
+}

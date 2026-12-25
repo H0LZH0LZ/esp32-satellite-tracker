@@ -1,0 +1,85 @@
+// Prüft Tracker und Ansichten: Ablauf eines Überflugs, Zeitsprünge, Texte passen, kein Schreiben neben das Bild.
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+#include <initializer_list>
+#include <memory>
+#include "../sat_tracker/font.h"
+#include "../sat_tracker/sample.h"
+#include "../sat_tracker/view.h"
+
+static int failed = 0;
+#define CHECK(c, ...) do { if (!(c)) { failed++; printf("FEHLER %s:%d  ", __FILE__, __LINE__); printf(__VA_ARGS__); puts(""); } } while (0)
+
+static const double RISE = 1390369815;    // sichtbarer Überflug über Berlin, siehe tests/data/referenz.txt
+static View view;
+static Tracker tracker;
+// Genau so groß wie das Bild: Der Adress-Sanitizer meldet jeden Schreibzugriff daneben
+static std::unique_ptr<uint16_t[]> px(new uint16_t[View::W * View::H]);
+
+static const Snapshot& at(double t) {
+  int n = 0;
+  do tracker.work(t, 50); while (tracker.snapshot().state == PassFinder::Running && ++n < 5000);
+  CHECK(n < 5000, "Suche endet nicht");
+  return tracker.snapshot();
+}
+static void draw(const Snapshot& s, unsigned ms = 0) {
+  for (int sc = 0; sc < SCREEN_COUNT; sc++)
+    for (int l = 0; l < 2; l++) {
+      view.screen = Screen(sc);
+      view.lang = Lang(l);
+      view.render(s, ms, px.get());
+    }
+}
+
+int main() {
+  Site berlin;
+  berlin.lat = 52.52, berlin.lon = 13.405, berlin.alt = 40;
+  draw(tracker.snapshot());               // ganz ohne Daten
+  CHECK(tracker.load(SAMPLE_NAME, SAMPLE_LINE1, SAMPLE_LINE2, true), "Beispieldaten");
+  tracker.setSite(berlin);
+  view.utcOffset = [](double) { return 3600; };
+
+  // Vor, während und nach dem Überflug
+  Snapshot s = at(RISE - 1500);
+  CHECK(s.state == PassFinder::Found && fabs(s.pass.rise - RISE) < 2, "Beginn %.0f", s.pass.rise - RISE);
+  CHECK(s.pass.sight == Sight::Visible && !view.warning(s) && fabs(view.countdown(s) - 1500) < 2, "Countdown");
+  draw(s);
+  s = at(s.pass.visFrom - 100);
+  CHECK(view.warning(s) && fabs(view.countdown(s) - 100) < 1, "Vorwarnung");
+  draw(s, 0);
+  draw(s, 700);
+  s = at(RISE + 330);
+  CHECK(s.look.el > 30 && s.look.sunlit && !view.warning(s) && fabs(s.pass.rise - RISE) < 2, "laeuft");
+  draw(s, 1500);
+  s = at(s.pass.set + 5);
+  CHECK(s.pass.rise > RISE + 3600, "danach folgt der naechste");
+  CHECK(at(RISE - 90000).pass.rise < RISE - 80000, "Uhr zurueckgestellt");
+
+  // Ein ganzer Tag in Schritten, alle Zustände zeichnen
+  for (double t = RISE - 86400; t < RISE; t += 397) draw(at(t), unsigned(t) % 100000);
+
+  // Kein Überflug: vom Südpol aus steigt die ISS nie über den Horizont
+  Site pole;
+  pole.lat = -90;
+  tracker.setSite(pole);
+  CHECK(at(RISE).state == PassFinder::None, "Suedpol");
+  draw(tracker.snapshot());
+
+  // Texte müssen auf den Bildschirm passen
+  for (int l = 0; l < 2; l++) {
+    for (Text t : {T_BELOW, T_TOO_BRIGHT, T_IN_SHADOW, T_TOO_LOW, T_SEARCHING, T_NO_PASS, T_NO_DATA})
+      CHECK(Canvas::width(FONT_SMALL, TEXTS[t][l]) <= 136, "zu lang: %s", TEXTS[t][l]);
+    CHECK(Canvas::width(FONT_SMALL, TEXTS[T_VISIBLE][l]) <= 117, "zu lang: %s", TEXTS[T_VISIBLE][l]);
+    for (Text t : {T_NEXT_PASS, T_SETS_IN, T_VISIBLE_IN})
+      CHECK(Canvas::width(FONT_LABEL, TEXTS[t][l]) <= 136, "zu lang: %s", TEXTS[t][l]);
+    CHECK(Canvas::width(FONT_LABEL, TEXTS[T_DISTANCE][l]) <= 69, "zu lang: %s", TEXTS[T_DISTANCE][l]);
+    CHECK(Canvas::width(FONT_LABEL, TEXTS[T_SAMPLE][l]) <= 42, "zu lang: %s", TEXTS[T_SAMPLE][l]);
+    for (Text t : {T_NOT_BRIGHT, T_NOT_SHADOW, T_NOT_LOW})
+      CHECK(Canvas::width(FONT_SMALL, TEXTS[t][l]) <= 200, "zu lang: %s", TEXTS[t][l]);
+  }
+  CHECK(Canvas::width(FONT_VALUE, "12.345") <= 69, "Entfernung");
+  CHECK(Canvas::width(FONT_BIG, "23:59:59") <= 300, "Countdown");
+  puts(failed ? "FEHLGESCHLAGEN" : "Tracker und Ansichten in Ordnung");
+  return failed != 0;
+}

@@ -2,8 +2,31 @@
 
 Satelliten-Tracker für das LILYGO T-Display-S3: Himmelsradar und Countdown bis zum nächsten Überflug.
 
-**Stand:** Nur Planung, noch kein Code. Der vollständige Auftrag mit Ansichten, Datenquelle und Reihenfolge
-steht in [`STARTAUFTRAG.md`](STARTAUFTRAG.md). Vor der Arbeit lesen und diesen Stand nach jedem Schritt aktualisieren.
+Der Auftrag mit Ansichten, Datenquelle und Reihenfolge steht in [`STARTAUFTRAG.md`](STARTAUFTRAG.md).
+Vor der Arbeit lesen und diesen Stand nach jedem Schritt aktualisieren.
+
+## Stand (2026-12-25): Schritt 1 bis 3 fertig, wartet auf Rückmeldung zum Aussehen
+
+- **Fertig:** Bahnrechnung (gegen Vallado und Skyfield geprüft), Himmelsradar und Überflug-Countdown für die ISS mit
+  Beispieldaten von 2014, Browser-Demo, Firmware-Gerüst ohne WLAN. Firmware baut, **noch nicht am Board getestet**.
+- **Offen:** Schritt 4 (Bahndaten laden und speichern, mehrere Satelliten), 5 (WLAN, Weboberfläche), 6 (Projektseite, Actions), 7.
+
+| Datei | Inhalt |
+|---|---|
+| `sat_tracker/orbit.*` | Position, Sonnenstand, `PassFinder` (Suche in kleinen Schritten, mit Sichtbarkeitsfenster) |
+| `sat_tracker/tracker.*` | ein Satellit; Ergebnis als `Snapshot`, den die Anzeige als Kopie bekommt |
+| `sat_tracker/view.*`, `gfx.*`, `texts.h` | Ansichten, Zeichnen, Texte DE/EN; ohne Arduino |
+| `sat_tracker/sgp4/` | fremder Rechenkern mit zwei Korrekturen, siehe `HERKUNFT.md` dort |
+| `sat_tracker/sample.h` | Beispieldaten, werden mit Schritt 4 ersetzt |
+| `emu/`, `web/demo.html`, `tools/build_demo.py` | Demo als eine Datei `build/demo/index.html` |
+| `tests/run.sh`, `tests/test_demo.js` | Prüfungen am PC und in Chromium |
+
+Erkenntnisse:
+- SGP4 immer mit WGS72 und Modus `i` rechnen, sonst passen die Prüfdaten nicht.
+- Auf dem Board rechnet eine eigene Task auf Kern 0, gezeichnet wird auf Kern 1. `double` läuft auf dem S3 in Software;
+  die echte Rechenzeit gibt die Firmware beim Start seriell aus und ist noch nicht gemessen.
+- Hubble (Bahnneigung 28,5°) steigt nördlich von etwa 51° Breite nie über den Horizont, weiter südlich in Deutschland nur wenige Grad. Der Fall „kein Überflug“ ist also normal.
+- „Beginn“ und „Ende“ gelten für den Horizont (0°), die Mindesthöhe für den Höchststand.
 
 ## Gemeinsamer Standard (gilt für alle meine ESP-Projekte)
 
