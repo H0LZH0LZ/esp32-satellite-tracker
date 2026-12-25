@@ -18,7 +18,7 @@ const check = (ok, what) => { if (!ok) { failed++; console.log('FEHLER ' + what)
     const image = () => page.evaluate(() => document.getElementById('lcd').toDataURL());
     await page.waitForFunction(() => document.getElementById('clock').textContent);
     await page.waitForTimeout(300);
-    check((await clock()).includes('2014') && (await clock()).includes('06:4'), at + 'Startzeit ' + await clock());
+    check((await clock()).includes('2026') && (await clock()).includes('06:36'), at + 'Startzeit ' + await clock());
     check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), at + 'Seite zu breit');
     const small = await page.evaluate(() => [...document.querySelectorAll('button,select,input')].filter(e => e.offsetHeight < 44).map(e => e.id));
     check(!small.length, at + 'Tippflächen unter 44 px: ' + small);

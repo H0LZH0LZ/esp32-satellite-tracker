@@ -13,10 +13,10 @@ from PIL import Image
 
 ROOT = Path(__file__).resolve().parent.parent
 W, H = 320, 170
-RISE = 1390369815                        # sichtbarer Überflug am 22.01.2014 über Berlin
+RISE = 1798263456                        # sichtbarer Überflug am 26.12.2026 über Berlin
 RADAR, PASS = 0, 1
 SCENES = {                               # Name: (Zeit, Animation in ms, Ansicht)
-    "radar": (RISE + 330, 500, RADAR),
+    "radar": (RISE + 300, 500, RADAR),
     "radar-warten": (RISE - 1500, 500, RADAR),
     "ueberflug": (RISE - 1500, 500, PASS),
 }
@@ -48,7 +48,7 @@ def main():
         for name, img in zip(names, render(exe, jobs)):
             img.resize((W * 3, H * 3), Image.NEAREST).save(out / f"{name}.png", optimize=True)
         # GIF: Vorwarnung, dann der ganze Überflug im Zeitraffer
-        jobs = [(RISE + 169 - 12 + i / 10, i * 100, PASS, 0) for i in range(0, 30)]
+        jobs = [(RISE + 215 - 12 + i / 10, i * 100, PASS, 0) for i in range(0, 30)]
         jobs += [(RISE - 10 + i * 5, i * 100, RADAR, 0) for i in range(0, 134)]
         seq = [f.resize((W * 2, H * 2), Image.NEAREST) for f in render(exe, jobs)]
         sample = Image.new("RGB", (W * 2, H * 2 * 6))

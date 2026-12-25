@@ -8,7 +8,7 @@ Vor der Arbeit lesen und diesen Stand nach jedem Schritt aktualisieren.
 ## Stand (2026-12-25): Schritt 1 bis 3 fertig, wartet auf Rückmeldung zum Aussehen
 
 - **Fertig:** Bahnrechnung (gegen Vallado und Skyfield geprüft), Himmelsradar und Überflug-Countdown für die ISS mit
-  Beispieldaten von 2014, Browser-Demo, Firmware-Gerüst ohne WLAN. Firmware baut, **noch nicht am Board getestet**.
+  Beispieldaten vom 25.12.2026, Browser-Demo, Firmware-Gerüst ohne WLAN. Firmware baut, **noch nicht am Board getestet**.
 - **Offen:** Schritt 4 (Bahndaten laden und speichern, mehrere Satelliten), 5 (WLAN, Weboberfläche), 6 (Projektseite, Actions), 7.
 
 | Datei | Inhalt |
@@ -22,6 +22,8 @@ Vor der Arbeit lesen und diesen Stand nach jedem Schritt aktualisieren.
 | `tests/run.sh`, `tests/test_demo.js` | Prüfungen am PC und in Chromium |
 
 Erkenntnisse:
+- `celestrak.org` ist seit 25.12.2026 in der Umgebung „Default“ freigegeben. Der Abruf der ISS im TLE-Format klappte, mehrere andere
+  Verbindungen brachen ab. Noch zu tun: Abfrageregeln lesen, CSS (48274), Hubble (20580) und weitere Satelliten im TLE-Format prüfen.
 - SGP4 immer mit WGS72 und Modus `i` rechnen, sonst passen die Prüfdaten nicht.
 - Auf dem Board rechnet eine eigene Task auf Kern 0, gezeichnet wird auf Kern 1. `double` läuft auf dem S3 in Software;
   die echte Rechenzeit gibt die Firmware beim Start seriell aus und ist noch nicht gemessen.

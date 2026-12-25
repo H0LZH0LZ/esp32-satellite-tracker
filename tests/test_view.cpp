@@ -11,7 +11,7 @@
 static int failed = 0;
 #define CHECK(c, ...) do { if (!(c)) { failed++; printf("FEHLER %s:%d  ", __FILE__, __LINE__); printf(__VA_ARGS__); puts(""); } } while (0)
 
-static const double RISE = 1390369815;    // sichtbarer Überflug über Berlin, siehe tests/data/referenz.txt
+static const double RISE = 1798263456;    // sichtbarer Überflug über Berlin am 26.12.2026
 static View view;
 static Tracker tracker;
 // Genau so groß wie das Bild: Der Adress-Sanitizer meldet jeden Schreibzugriff daneben

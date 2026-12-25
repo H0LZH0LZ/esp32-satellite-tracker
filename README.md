@@ -7,7 +7,7 @@ und wann der nächste Überflug kommt. Die Bahn berechnet das Gerät selbst.
 
 ![Überflug der ISS im Zeitraffer](docs/img/ueberflug.gif)
 
-> **Stand:** Vorschau. Himmelsradar und Countdown laufen mit gekennzeichneten **Beispieldaten** der ISS vom 20.01.2014.
+> **Stand:** Vorschau. Himmelsradar und Countdown laufen mit gekennzeichneten **Beispieldaten** der ISS vom 25.12.2026.
 > WLAN, aktuelle Bahndaten und weitere Satelliten folgen. Die Firmware baut, ist aber noch nicht am Board getestet.
 > Der Plan steht im [Startauftrag](STARTAUFTRAG.md).
 
@@ -58,6 +58,7 @@ Eigener Code: [MIT](LICENSE).
 | SGP4-Rechenkern | [Sgp4-Library](https://github.com/Hopperpop/Sgp4-Library) von Hopperpop nach David Vallado, [mit zwei Korrekturen](sat_tracker/sgp4/HERKUNFT.md) | MIT |
 | Tasten, Display-Konfiguration | [esp32-DigitalRain-Matrix](https://github.com/H0LZH0LZ/esp32-DigitalRain-Matrix), [esp32-mini-cpu](https://github.com/H0LZH0LZ/esp32-mini-cpu) | MIT |
 | Displaytreiber | [LovyanGFX](https://github.com/lovyan03/LovyanGFX) | MIT / BSD |
+| Bahndaten | [CelesTrak](https://celestrak.org) | – |
 | Schrift | [B612](https://github.com/polarsys/b612) | [SIL OFL 1.1](sat_tracker/LICENSE.B612) |
 | Prüfdaten | SGP4-Testfälle von Vallado aus [python-sgp4](https://github.com/brandon-rhodes/python-sgp4), Vergleichswerte aus [Skyfield](https://rhodesmill.org/skyfield/) | MIT |
 | Aussehen | [esp32-air-traffic-monitor](https://github.com/H0LZH0LZ/esp32-air-traffic-monitor), nur als Vorbild, kein Code übernommen | – |

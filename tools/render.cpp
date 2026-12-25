@@ -14,7 +14,7 @@ int main(int argc, char** argv) {
   berlin.lat = 52.52, berlin.lon = 13.405, berlin.alt = 40;
   tracker.load(SAMPLE_NAME, SAMPLE_LINE1, SAMPLE_LINE2, true);
   tracker.setSite(berlin);
-  view.utcOffset = [](double) { return 3600; };      // im Januar gilt Winterzeit
+  view.utcOffset = [](double) { return 3600; };      // im Dezember gilt Winterzeit
   if (argc > 1 && !strcmp(argv[1], "passes")) {
     Satellite s;
     s.load(SAMPLE_LINE1, SAMPLE_LINE2);
