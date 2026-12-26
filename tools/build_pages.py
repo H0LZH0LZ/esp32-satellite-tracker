@@ -74,6 +74,7 @@ def demo(page):
     html = html.replace("<title>Satelliten-Tracker</title>", "<title>Satelliten-Tracker Demo</title>")
     html = re.sub(r'<small class="cap".*?</small>\n', "", html)
     html = html.replace("url(font.woff2)", f"url(data:font/woff2;base64,{b64(ROOT / 'web/font.woff2')})")
+    html = html.replace("</head>", "<style>\n" + read("web/board.css") + "</style></head>", 1)
     html = html.replace("/*DEMOJS*/", f"window.SAT_WASM='{b64(wasm)}';\n" + read("web/demo.js"))
     (out / "index.html").write_text(html, encoding="utf-8")
     print(f"Demo: {len(html) / 1024:.0f} KB")

@@ -5,7 +5,7 @@
 Satellite tracker for the **LILYGO T-Display-S3**: it shows where the ISS and other satellites
 are in the sky right now and when the next pass is due. The device calculates the orbit itself.
 
-![ISS pass in time lapse](docs/img/ueberflug-en.gif)
+![ISS pass in time lapse](docs/readme/ueberflug-en.gif)
 
 **[Project page with browser installation](https://h0lzh0lz.github.io/esp32-satellite-tracker/?lang=en)** · **[Demo](https://h0lzh0lz.github.io/esp32-satellite-tracker/demo/?lang=en)**
 
@@ -16,9 +16,9 @@ are in the sky right now and when the next pass is due. The device calculates th
 
 | Sky radar | Next pass |
 |---|---|
-| ![Sky radar](docs/img/radar-en.png) | ![Countdown](docs/img/ueberflug-en.png) |
+| ![Sky radar](docs/readme/radar-en.png) | ![Countdown](docs/readme/ueberflug-en.png) |
 | **World map** | **List** |
-| ![World map](docs/img/weltkarte-en.png) | ![List](docs/img/liste-en.png) |
+| ![World map](docs/readme/weltkarte-en.png) | ![List](docs/readme/liste-en.png) |
 
 - **Sky radar:** north is up and east is right, as on a map. The rim is the horizon, the centre is the point above you.
 - **World map:** position and ground track of the satellite, day and night, the sun (yellow) and your location (red).

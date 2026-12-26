@@ -5,7 +5,7 @@
 Satelliten-Tracker für das **LILYGO T-Display-S3**: Er zeigt, wo die ISS und andere Satelliten
 gerade am Himmel stehen und wann der nächste Überflug kommt. Die Bahn berechnet das Gerät selbst.
 
-![Überflug der ISS im Zeitraffer](docs/img/ueberflug.gif)
+![Überflug der ISS im Zeitraffer](docs/readme/ueberflug.gif)
 
 **[Projektseite mit Installation im Browser](https://h0lzh0lz.github.io/esp32-satellite-tracker/?lang=de)** · **[Demo](https://h0lzh0lz.github.io/esp32-satellite-tracker/demo/?lang=de)**
 
@@ -16,9 +16,9 @@ gerade am Himmel stehen und wann der nächste Überflug kommt. Die Bahn berechne
 
 | Himmelsradar | Nächster Überflug |
 |---|---|
-| ![Himmelsradar](docs/img/radar.png) | ![Countdown](docs/img/ueberflug.png) |
+| ![Himmelsradar](docs/readme/radar.png) | ![Countdown](docs/readme/ueberflug.png) |
 | **Weltkarte** | **Liste** |
-| ![Weltkarte](docs/img/weltkarte.png) | ![Liste](docs/img/liste.png) |
+| ![Weltkarte](docs/readme/weltkarte.png) | ![Liste](docs/readme/liste.png) |
 
 - **Himmelsradar:** Norden oben, Osten rechts wie auf einer Landkarte. Der Rand ist der Horizont, die Mitte der Punkt über dir.
 - **Weltkarte:** Ort und Bodenspur des Satelliten, Tag und Nacht, Sonne (gelb) und dein Standort (rot).
