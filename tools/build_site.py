@@ -10,6 +10,7 @@ die gespeicherten Einstellungen nicht, sie liegen dazwischen im Bereich nvs (0x9
 import os
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 from version import version as firmware_version
@@ -40,6 +41,9 @@ def main():
     shutil.copytree(ROOT / "build/demo", OUT / "demo")
     for name in ("font.woff2", "font-OFL.txt"):
         shutil.copy(ROOT / "web" / name, OUT)
+    for name in ("Schnellstart.pdf", "Quick-start.pdf"):
+        shutil.copy(ROOT / "docs" / name, OUT)
+    subprocess.run([sys.executable, str(ROOT / "tools/make_arduino.py"), str(OUT / "arduino")], check=True)
     (OUT / ".nojekyll").touch()
     size = sum(f.stat().st_size for f in OUT.rglob("*") if f.is_file())
     print(f"site/: Version {version} ({commit()}), {size / 1e6:.1f} MB")

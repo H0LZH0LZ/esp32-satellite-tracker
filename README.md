@@ -31,7 +31,17 @@ gerade am Himmel stehen und wann der nächste Überflug kommt. Die Bahn berechne
 
 ## Installation
 
-1. Firmware über die [Projektseite](https://h0lzh0lz.github.io/esp32-satellite-tracker/?lang=de#install) aufspielen (Chrome oder Edge am PC). Beim ersten Start öffnet das Gerät das WLAN **Satelliten-Tracker** und zeigt es auf dem Display an.
+**Schnellstart:** zwei Seiten zum Ausdrucken, [Deutsch](docs/Schnellstart.pdf) und [Englisch](docs/Quick-start.pdf)
+
+- **Im Browser (am einfachsten):** [Projektseite](https://h0lzh0lz.github.io/esp32-satellite-tracker/?lang=de#install) in Chrome oder Edge am PC öffnen, Board anschließen, „Firmware installieren“. Bei einem Update das Löschen nicht ankreuzen, dann bleiben die Einstellungen erhalten.
+- **Arduino IDE:** [SatelliteTracker.zip](https://h0lzh0lz.github.io/esp32-satellite-tracker/arduino/SatelliteTracker.zip) entpacken, `SatelliteTracker/SatelliteTracker.ino` öffnen. Im Boardverwalter „esp32 by Espressif“ installieren (geprüft mit 3.3.12), im Bibliotheksverwalter *LovyanGFX* 1.3.1. Board *LilyGo T-Display-S3*, *USB CDC On Boot*: *Enabled*, hochladen.
+- **PlatformIO:** Repository klonen, dann `pio run -t upload`.
+
+Board nicht erkannt? `BOOT` halten, `RST` drücken, `BOOT` loslassen und neu versuchen.
+
+### Einrichten
+
+1. Beim ersten Start öffnet das Gerät das WLAN **Satelliten-Tracker** und zeigt es auf dem Display an.
 2. Mit dem Handy verbinden. Die Einstellungsseite öffnet sich meist von selbst, sonst `http://192.168.4.1` aufrufen.
 3. Unter **WLAN** das eigene Netz auswählen und speichern. Bis zu 8 Netze sind möglich, das Gerät nimmt das stärkste.
 4. Zurück im Heimnetz `http://satellite-tracker.local` öffnen und den **Standort** einstellen. Bis dahin gilt Berlin.
