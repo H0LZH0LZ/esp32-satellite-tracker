@@ -19,16 +19,18 @@ static std::unique_ptr<uint16_t[]> px(new uint16_t[View::W * View::H]);
 
 static Snapshot at(double t) {
   int n = 0;
-  while (n < Fleet::MAX || (fleet.searching() && n < 50000)) { fleet.work(t, 50); n++; }
+  while (n < Fleet::MAX || ((fleet.searching() || fleet.planning()) && n < 50000)) { fleet.work(t, 50); n++; }
   CHECK(n < 50000, "Suche endet nicht");
   return fleet.view();
 }
 static void draw(const Snapshot& s, unsigned ms = 0) {
+  Overview o;
+  fleet.overview(o);
   for (int sc = 0; sc < SCREEN_COUNT; sc++)
     for (int l = 0; l < 2; l++) {
       view.screen = Screen(sc);
       view.lang = Lang(l);
-      view.render(s, ms, px.get());
+      view.render(s, o, ms, px.get());
     }
 }
 
@@ -114,6 +116,7 @@ int main() {
     for (Text t : {T_HINT_SETUP, T_HINT_BACK}) CHECK(Canvas::width(FONT_SMALL, TEXTS[t][l]) <= 300, "zu lang: %s", TEXTS[t][l]);
   CHECK(Canvas::width(FONT_VALUE, "12.345") <= 69, "Entfernung");
   CHECK(Canvas::width(FONT_BIG, "23:59:59") <= 300, "Countdown");
+  for (int l = 0; l < 2; l++) CHECK(Canvas::width(FONT_LABEL, TEXTS[T_PASSES][l]) + Canvas::width(FONT_LABEL, TEXTS[T_SAMPLE][l]) < 200, "Kopfzeile der Liste");
   puts(failed ? "FEHLGESCHLAGEN" : "Tracker und Ansichten in Ordnung");
   return failed != 0;
 }

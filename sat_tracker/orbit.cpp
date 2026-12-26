@@ -117,6 +117,14 @@ float sunElevation(double t, const Site& s) {
   return float(razel[2] / DEG);
 }
 
+void sunPoint(double t, float& lat, float& lon) {
+  double sun[3], ecef[3];
+  sunVector(t, sun);
+  teme2ecef(sun, julian(t), ecef);
+  lat = float(atan2(ecef[2], hypot(ecef[0], ecef[1])) / DEG);   // bei dieser Entfernung zählt die Abplattung nicht
+  lon = float(atan2(ecef[1], ecef[0]) / DEG);
+}
+
 // ---------------------------------------------------------------- Überflugsuche
 
 double PassFinder::el(double t) {

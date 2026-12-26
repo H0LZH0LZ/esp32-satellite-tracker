@@ -56,6 +56,14 @@ async function run(browser, name, width, height, lang, scheme) {
   await $('#key').click();
   await wait(200);
   check(await image() !== radar, at + 'KEY wechselt die Ansicht nicht');
+  const seen = new Set([radar, await image()]);
+  for (const v of ['karte', 'liste']) {
+    await $('#key').click();
+    await wait(500);
+    seen.add(await image());
+    await $('.pcb').screenshot({ path: shot(`${name}-${lang}-${scheme}-${v}`) });
+  }
+  check(seen.size === 4, at + 'nur ' + seen.size + ' Ansichten');
   await $('#boot').click();
   await wait(300);
   check((await sats()).cur === 1, at + 'BOOT wechselt den Satelliten nicht');

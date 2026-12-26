@@ -18,10 +18,12 @@ int main() {
   int screen, lang, sat;
   while (scanf("%lf %u %d %d %d", &t, &ms, &screen, &lang, &sat) == 5) {
     if (sat < 0) fleet.setAutomatic(true); else fleet.select(sat);
-    for (int i = 0; i < Fleet::MAX || fleet.searching(); i++) fleet.work(t, 100000);   // jeder kommt mindestens einmal dran
+    for (int i = 0; i < Fleet::MAX || fleet.searching() || fleet.planning(); i++) fleet.work(t, 100000);   // jeder kommt mindestens einmal dran
     view.screen = Screen(screen);
     view.lang = Lang(lang);
-    view.render(fleet.view(), ms, px);
+    static Overview o;
+    fleet.overview(o);
+    view.render(fleet.view(), o, ms, px);
     fwrite(px, 2, View::W * View::H, stdout);
   }
 }

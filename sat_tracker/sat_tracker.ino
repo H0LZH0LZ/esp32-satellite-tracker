@@ -50,6 +50,7 @@ static Planner           planner;
 // stateLock: stets nur für eine kurze Kopie. Wer beide braucht, nimmt fleetLock zuerst.
 static SemaphoreHandle_t stateLock;
 static Snapshot          shared;
+static Overview          sharedOverview;
 static Settings          settings;
 static NetInfo           netInfo;
 static bool              settingsDirty = false;
@@ -127,6 +128,7 @@ static void computeTask(void*) {
     bool busy, automatic;
     uint32_t sat;
     static Snapshot snap;
+    static Overview over;
     {
       Locked l(fleetLock);
       if (s.lat != used.lat || s.lon != used.lon || s.alt != used.alt) fleet.setSite(siteOf(s));
@@ -135,8 +137,9 @@ static void computeTask(void*) {
       for (int n = wantNext.exchange(0); n > 0; n--) fleet.next();
       if (wantAuto.exchange(0) & 1) fleet.setAutomatic(!fleet.automatic());
       fleet.work(nowUtc(), 40);
-      busy = fleet.searching();
+      busy = fleet.searching() || fleet.planning();
       snap = fleet.view();
+      fleet.overview(over);
       automatic = fleet.automatic();
       sat = fleet.count() ? fleet.entry(fleet.current()).id : 0;
     }
@@ -144,6 +147,7 @@ static void computeTask(void*) {
     {
       Locked l(stateLock);
       shared = snap;
+      sharedOverview = over;
       // Auswahl merken. Im Auto-Modus wechselt sie von selbst, das nutzt den Flash nur ab.
       if (settings.automatic == s.automatic && (settings.automatic != automatic || (!automatic && settings.sat != sat))) {
         settings.automatic = automatic;
@@ -379,7 +383,7 @@ void setup() {
   configTzTime(settings.tz, "pool.ntp.org", "time.google.com");
   xTaskCreatePinnedToCore(computeTask, "bahn", 8192, nullptr, 1, nullptr, 0);
   xTaskCreatePinnedToCore(loadTask, "laden", 12288, nullptr, 1, nullptr, 0);
-  xTaskCreatePinnedToCore(webTask, "web", 10240, nullptr, 2, nullptr, 0);
+  xTaskCreatePinnedToCore(webTask, "web", 12288, nullptr, 2, nullptr, 0);
   infoOn = infoStay = !net::anySaved();   // neu eingerichtet: zeigen, wie man das Board erreicht
 }
 
@@ -404,17 +408,19 @@ void loop() {
   if (!frame || now - last < FRAME_MS) { delay(1); return; }
   last = now;
   static Snapshot s;
+  static Overview o;
   static NetInfo n;
   {
     Locked l(stateLock);
     s = shared;
+    o = sharedOverview;
     n = netInfo;
   }
   applyDisplay(getSettings(), false);
   if (infoStay && n.online) { infoStay = false; infoSince = now; }   // eingerichtet: Adresse noch kurz zeigen
   if (infoOn && !infoStay && now - infoSince > INFO_MS) infoOn = false;
   if (infoOn) view.renderInfo(s, n, frame);
-  else        view.render(s, now, frame);
+  else        view.render(s, o, now, frame);
   lcd.pushImage(0, 0, View::W, View::H, reinterpret_cast<const lgfx::rgb565_t*>(frame));
   if (packed && wantFrame.exchange(false)) {
     packedSize = api::packFrame(frame, View::W * View::H, packed);

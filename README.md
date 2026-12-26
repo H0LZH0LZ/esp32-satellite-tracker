@@ -16,8 +16,13 @@ gerade am Himmel stehen und wann der nächste Überflug kommt. Die Bahn berechne
 | Himmelsradar | Nächster Überflug |
 |---|---|
 | ![Himmelsradar](docs/img/radar.png) | ![Countdown](docs/img/ueberflug.png) |
+| **Weltkarte** | **Liste** |
+| ![Weltkarte](docs/img/weltkarte.png) | ![Liste](docs/img/liste.png) |
 
 - **Himmelsradar:** Norden oben, Osten rechts wie auf einer Landkarte. Der Rand ist der Horizont, die Mitte der Punkt über dir.
+- **Weltkarte:** Ort und Bodenspur des Satelliten, Tag und Nacht, Sonne (gelb) und dein Standort (rot).
+  Innerhalb des gelben Kreises steht er über dem Horizont.
+- **Liste:** die nächsten sieben Überflüge aller gewählten Satelliten mit Beginn, größter Höhe und Richtung, Stern = sichtbar.
 - **Farben der Bahn:** Gelb ist mit bloßem Auge sichtbar, Grün von der Sonne beschienen, aber bei zu hellem Himmel oder zu tief, Blau im Erdschatten.
 - **Sichtbar** heißt: Der Satellit ist beschienen, steht mindestens 10° hoch und die Sonne mindestens 6° unter dem Horizont.
 - **Auto-Modus:** zeigt immer den Satelliten, der als Nächstes kommt oder gerade überfliegt.
@@ -103,6 +108,7 @@ Eigener Code: [MIT](LICENSE).
 | WLAN, Aufbau und Gestaltung der Webseiten, Tasten, Display-Konfiguration | [esp32-DigitalRain-Matrix](https://github.com/H0LZH0LZ/esp32-DigitalRain-Matrix), [esp32-mini-cpu](https://github.com/H0LZH0LZ/esp32-mini-cpu) | MIT |
 | Displaytreiber | [LovyanGFX](https://github.com/lovyan03/LovyanGFX) | MIT / BSD |
 | Bahndaten | [CelesTrak](https://celestrak.org) | – |
+| Landumrisse der Weltkarte | [Natural Earth](https://www.naturalearthdata.com) | gemeinfrei |
 | Ortssuche | [Open-Meteo](https://open-meteo.com), Daten von [GeoNames](https://www.geonames.org) | CC BY 4.0 |
 | Schrift der Webseite | [Raleway](https://github.com/impallari/Raleway) | [SIL OFL 1.1](web/font-OFL.txt) |
 | Schrift des Displays | [B612](https://github.com/polarsys/b612) | [SIL OFL 1.1](sat_tracker/LICENSE.B612) |

@@ -2,7 +2,7 @@
 #pragma once
 #include <stdint.h>
 
-#define FIRMWARE_VERSION "0.3.0"
+#define FIRMWARE_VERSION "0.4.0"
 
 static constexpr const char* AP_NAME  = "Satelliten-Tracker";   // Setup-WLAN
 static constexpr const char* HOSTNAME = "satellite-tracker";    // http://satellite-tracker.local

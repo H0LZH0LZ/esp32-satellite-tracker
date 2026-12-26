@@ -16,8 +16,13 @@ are in the sky right now and when the next pass is due. The device calculates th
 | Sky radar | Next pass |
 |---|---|
 | ![Sky radar](docs/img/radar-en.png) | ![Countdown](docs/img/ueberflug-en.png) |
+| **World map** | **List** |
+| ![World map](docs/img/weltkarte-en.png) | ![List](docs/img/liste-en.png) |
 
 - **Sky radar:** north is up and east is right, as on a map. The rim is the horizon, the centre is the point above you.
+- **World map:** position and ground track of the satellite, day and night, the sun (yellow) and your location (red).
+  Inside the yellow circle it is above the horizon.
+- **List:** the next seven passes of all selected satellites with start, highest elevation and direction, star = visible.
 - **Track colours:** yellow is visible to the naked eye, green is sunlit but the sky is too bright or the satellite too low, blue is in Earth's shadow.
 - **Visible** means the satellite is sunlit and at least 10° high while the sun is at least 6° below the horizon.
 - **Auto mode:** always shows the satellite that is passing over now or comes next.
@@ -103,6 +108,7 @@ Own code: [MIT](LICENSE).
 | Wi-Fi, structure and design of the web pages, buttons, display configuration | [esp32-DigitalRain-Matrix](https://github.com/H0LZH0LZ/esp32-DigitalRain-Matrix), [esp32-mini-cpu](https://github.com/H0LZH0LZ/esp32-mini-cpu) | MIT |
 | Display driver | [LovyanGFX](https://github.com/lovyan03/LovyanGFX) | MIT / BSD |
 | Orbit data | [CelesTrak](https://celestrak.org) | – |
+| Land outlines of the world map | [Natural Earth](https://www.naturalearthdata.com) | public domain |
 | Place search | [Open-Meteo](https://open-meteo.com), data from [GeoNames](https://www.geonames.org) | CC BY 4.0 |
 | Web page font | [Raleway](https://github.com/impallari/Raleway) | [SIL OFL 1.1](web/font-OFL.txt) |
 | Display font | [B612](https://github.com/polarsys/b612) | [SIL OFL 1.1](sat_tracker/LICENSE.B612) |

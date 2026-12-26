@@ -6,6 +6,7 @@
 #include <initializer_list>
 #include <map>
 #include <string>
+#include <vector>
 #include "../sat_tracker/fleet.h"
 #include "../sat_tracker/planner.h"
 #include "../sat_tracker/presets.h"
@@ -84,6 +85,62 @@ static void list() {
   }
   CHECK(f.snapshot(f.find(20580)).state == PassFinder::None, "Hubble ueber Berlin");
 
+  // Liste: dieselben Überflüge wie bei einer unabhängigen Suche, nach Beginn sortiert, auch während die Zeit läuft
+  static Overview o;
+  const auto finish = [&](double t) {
+    int n = 0;
+    while (n < 2 * Fleet::MAX || ((f.searching() || f.planning()) && n < 200000)) { f.work(t, 60); n++; }
+    CHECK(n < 200000, "Liste wird nicht fertig");
+    f.overview(o);
+  };
+  for (double t : {RISE - 60, RISE + 300, RISE + 1200, RISE + 5 * 3600, RISE + 30 * 3600, RISE + 100}) {
+    finish(t);
+    CHECK(o.complete && o.count == Overview::ROWS, "%d Zeilen", o.count);
+    std::vector<std::pair<double, std::string>> want;
+    for (int i = 0; i < f.count(); i++) {
+      Satellite s;
+      s.load(f.entry(i).data);
+      PassFinder p;
+      double from = t;
+      for (int k = 0; k < Overview::ROWS; k++) {
+        p.start(s, berlin, from, 10);
+        while (p.step(500) == PassFinder::Running) {}
+        if (p.state() != PassFinder::Found) break;
+        want.push_back({p.pass().rise, f.entry(i).name});
+        from = p.pass().set + 1;
+      }
+    }
+    std::sort(want.begin(), want.end());
+    for (int i = 0; i < o.count; i++)   // je Satellit stehen höchstens AHEAD Überflüge bereit, das reicht für sieben Zeilen fast immer
+      CHECK(fabs(o.rows[i].pass.rise - want[i].first) < 1 && want[i].second == o.rows[i].name, "t%+.0f Zeile %d: %s %.0f statt %s %.0f",
+            t - RISE, i, o.rows[i].name, o.rows[i].pass.rise - RISE, want[i].second.c_str(), want[i].first - RISE);
+    // Bodenspur: passt zur direkt gerechneten Position und umfasst die Gegenwart
+    const Track& k = o.track;
+    CHECK(k.count == Track::POINTS && k.start < t && k.start + k.step * (Track::POINTS - 1) > t + 80 * 60, "Bodenspur");
+    Satellite s;
+    s.load(f.entry(f.current()).data);
+    for (int i = 0; i < k.count; i += 7) {
+      Look l;
+      s.look(k.start + k.step * i, berlin, l);
+      CHECK(fabsf(l.lat - k.lat[i] / 100.0f) < 0.02f && fabs(remainder(l.lon - k.lon[i] / 100.0, 360)) < 0.02, "Bodenspur Punkt %d", i);
+    }
+  }
+  {
+    float lat, lon;
+    sunPoint(RISE, lat, lon);
+    Site under;
+    under.lat = lat, under.lon = lon;
+    CHECK(sunElevation(RISE, under) > 89.7f && lat < -23.2f && lat > -23.5f, "Sonne im Zenit %.2f %.2f", lat, lon);
+  }
+  f.select(f.find(27607));                // anderer Satellit: neue Spur
+  finish(RISE);
+  Look so50;
+  Satellite sat50;
+  sat50.load(f.entry(f.current()).data);
+  sat50.look(o.track.start, berlin, so50);
+  CHECK(fabsf(so50.lat - o.track.lat[0] / 100.0f) < 0.02f, "Spur nach Wechsel");
+  f.select(0);
+
   // Hubble im Süden sichtbar
   Site rome;
   rome.lat = 28, rome.lon = -16;          // Teneriffa
@@ -115,6 +172,8 @@ static void list() {
   finishSearch(f, RISE + 3600);
   CHECK(f.snapshot(0).state == PassFinder::Found && f.snapshot(0).pass.sight == Sight::Visible, "nur sichtbare");
   CHECK(f.snapshot(f.find(27607)).state == PassFinder::None, "SO-50 nie sichtbar");
+  finish(RISE + 3600);
+  for (int i = 0; i < o.count; i++) CHECK(o.rows[i].pass.sight == Sight::Visible, "Liste zeigt Unsichtbares");
   const double next = f.snapshot(0).pass.visFrom;
   f.select(0);
   f.setFilter(PassFilter());

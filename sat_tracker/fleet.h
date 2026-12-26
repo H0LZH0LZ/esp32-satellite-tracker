@@ -2,6 +2,17 @@
 #pragma once
 #include "tracker.h"
 
+// Was Weltkarte und Liste zusätzlich zum Snapshot brauchen
+struct Overview {
+  static constexpr int ROWS = 7;
+  struct Row { char name[25] = ""; bool current = false; Upcoming pass; };
+  Track track;                            // Bodenspur des gewählten Satelliten
+  Row   rows[ROWS];                       // nächste Überflüge aller Satelliten, der früheste zuerst
+  int   count = 0;
+  bool  complete = false;                 // Liste ist fertig gerechnet
+  float lat = 0, lon = 0;                 // eigener Standort
+};
+
 class Fleet {
 public:
   static constexpr int MAX = 12;
@@ -40,6 +51,8 @@ public:
   void work(double now, int budget);      // Position des gewählten, Überflüge der Reihe nach für alle
   bool searching() const;
   Snapshot view() const;                  // was die Anzeige braucht
+  bool planning() const { return !planned_ || track_.count < Track::POINTS; }   // Liste oder Bodenspur noch in Arbeit
+  void overview(Overview& out) const;
   // Beginn des nächsten Überflugs nach t (beim gewählten Satelliten, im Auto-Modus bei allen), 0 = keiner.
   // Rechnet am Stück, nur für die Demo.
   double nextStart(double t, bool visible) const;
@@ -52,4 +65,8 @@ private:
   PassFilter filter_;
   int  count_ = 0, current_ = 0, turn_ = 0;
   bool automatic_ = false;
+  Track track_;
+  uint32_t trackOf_ = 0;                  // Satellit, zu dem track_ gehört
+  int  listTurn_ = 0, idle_ = 0;          // idle_: so viele hintereinander hatten nichts zu tun
+  bool planned_ = false;
 };

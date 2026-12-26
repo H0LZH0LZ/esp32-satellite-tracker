@@ -10,6 +10,7 @@ enum Text : uint8_t {
   T_NEXT_PASS, T_PASS_NOW, T_SETS_IN, T_VISIBLE_IN, T_SEARCHING, T_NO_PASS, T_NONE_VISIBLE, T_NO_DATA,
   T_START, T_PEAK, T_END, T_DURATION, T_SAMPLE,
   T_SEEN, T_NOT_BRIGHT, T_NOT_SHADOW, T_NOT_LOW, T_NOT_FAINT, T_FAINT, T_AGE, T_AUTO, T_DAYS, T_DAY_UNIT,
+  T_PASSES, T_NOW, T_NONE_LISTED,
   T_TITLE, T_HOME_NET, T_SETUP_NET, T_OPEN, T_OR, T_PASSWORD, T_NONE, T_CONNECTING, T_HINT_SETUP, T_HINT_BACK,
   TEXT_COUNT
 };
@@ -48,6 +49,9 @@ static const char* const TEXTS[TEXT_COUNT][2] = {
   {"AUTO", "AUTO"},
   {"So;Mo;Di;Mi;Do;Fr;Sa", "Sun;Mon;Tue;Wed;Thu;Fri;Sat"},
   {"T", "d"},
+  {"NÄCHSTE ÜBERFLÜGE", "NEXT PASSES"},
+  {"läuft", "now"},
+  {"Keine Überflüge gefunden", "No passes found"},
   {"Satelliten-Tracker", "Satellite tracker"},
   {"Heimnetz", "Home network"},
   {"Setup-WLAN", "Setup Wi-Fi"},

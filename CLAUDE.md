@@ -5,9 +5,9 @@ Satelliten-Tracker für das LILYGO T-Display-S3: Himmelsradar und Countdown bis 
 Der Auftrag mit Ansichten, Datenquelle und Reihenfolge steht in [`STARTAUFTRAG.md`](STARTAUFTRAG.md).
 Vor der Arbeit lesen und diesen Stand nach jedem Schritt aktualisieren.
 
-## Stand (2026-12-26): Schritt 1 bis 6 fertig, wartet auf den Test am Board
+## Stand (2026-12-26): Schritt 1 bis 7 fertig, wartet auf den Test am Board
 
-- **Fertig:** Bahnrechnung (gegen Vallado und Skyfield geprüft), Himmelsradar, Überflug-Countdown, sechs Satelliten mit Auto-Modus,
+- **Fertig:** Bahnrechnung (gegen Vallado und Skyfield geprüft), Himmelsradar, Überflug-Countdown, Weltkarte, Liste, sechs Satelliten mit Auto-Modus,
   Bahndaten laden und speichern, WLAN-Einrichtung, Webseite des Geräts mit allen Einstellungen, Demo aus derselben Seite,
   Projektseite mit Installation im Browser, GitHub Actions.
 - **Ungeprüft:** Firmware baut, ist aber **noch nicht am Board getestet**. Das betrifft vor allem WLAN, Webserver, Live-Bild,
@@ -15,13 +15,16 @@ Vor der Arbeit lesen und diesen Stand nach jedem Schritt aktualisieren.
 - **Veröffentlichung:** Jeder Push auf `main` baut und veröffentlicht https://h0lzh0lz.github.io/esp32-satellite-tracker/
   (erster Lauf am 26.12.2026 erfolgreich).
 - **Nach dem Test am Board:** Hinweis „noch nicht getestet“ in `web/site.html` und beiden READMEs entfernen, Version auf 1.0.0.
-- **Offen:** Schritt 7 (Weltkarte, Liste), falls gewünscht.
+- **Offen:** Ergebnis des Tests am Board (Bildrate, Rechenzeit, Speicher, WLAN, Abruf).
+- Der Nutzer möchte, dass alle Schritte selbstständig ausgeführt werden, auch die Übernahme nach `main` nach bestandenen Tests.
 
 | Datei | Inhalt |
 |---|---|
 | `sat_tracker/gp.*` | Bahndaten im CSV-Format lesen |
 | `sat_tracker/orbit.*` | Position, Sonnenstand, `PassFinder` (Suche in kleinen Schritten, mit Sichtbarkeitsfenster) |
 | `sat_tracker/tracker.*`, `fleet.*` | ein Satellit / alle Satelliten mit Auswahl und Auto-Modus; Ergebnis als `Snapshot` für die Anzeige |
+| `Overview` in `fleet.h` | Bodenspur und Überflugliste für Weltkarte und Liste, erst gerechnet, wenn die Hauptsuche fertig ist |
+| `sat_tracker/worldmap.h` | Landflächen, erzeugt von `tools/make_map.py` |
 | `sat_tracker/presets.h` | Vorauswahl mit Beispieldaten |
 | `sat_tracker/planner.*` | wann geladen wird, hält die Regeln von CelesTrak ein |
 | `sat_tracker/view.*`, `gfx.*`, `texts.h` | Ansichten, Zeichnen, Texte DE/EN |

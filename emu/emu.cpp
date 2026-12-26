@@ -77,7 +77,11 @@ EXPORT(nextStart) double nextStart_(double t, int visible) { return fleet.nextSt
 
 EXPORT(frame) const uint32_t* frame_(double ms) {
   if (info) view.renderInfo(fleet.view(), net, frame);
-  else view.render(fleet.view(), uint32_t(ms), frame);
+  else {
+    static Overview o;
+    fleet.overview(o);
+    view.render(fleet.view(), o, uint32_t(ms), frame);
+  }
   for (int i = 0; i < View::W * View::H; i++) {
     const uint32_t r = frame[i] >> 11, g = frame[i] >> 5 & 63, b = frame[i] & 31;
     rgba[i] = 0xFF000000u | (b << 3 | b >> 2) << 16 | (g << 2 | g >> 4) << 8 | (r << 3 | r >> 2);

@@ -3,16 +3,20 @@
 #include <stdio.h>
 #include <string.h>
 #include "font.h"
+#include "worldmap.h"
 
 namespace {
 //                      bg             panel          disc           grid           rim            text           dim
 constexpr Palette DARK  = {rgb(0x000000), rgb(0x020A08), rgb(0x000B03), rgb(0x1C6B38), rgb(0x2E9A52), rgb(0xF4F7F5), rgb(0x7D9488),
-                           rgb(0x3DF07A), rgb(0xFFC93C), rgb(0x6FA8FF), rgb(0xFF6B5E)};   // green yellow blue red
+                           rgb(0x3DF07A), rgb(0xFFC93C), rgb(0x6FA8FF), rgb(0xFF6B5E),   // green yellow blue red
+                           rgb(0x0B2E4A), rgb(0x2F7A3F), rgb(0x040D18), rgb(0x123420)};  // seaDay landDay seaNight landNight
 constexpr Palette LIGHT = {rgb(0xE4EBE6), rgb(0xFFFFFF), rgb(0xFFFFFF), rgb(0x8CB79A), rgb(0x2C7D47), rgb(0x0B1510), rgb(0x55675C),
-                           rgb(0x0A7D35), rgb(0xB25E00), rgb(0x2B5FD0), rgb(0xC62828)};
+                           rgb(0x0A7D35), rgb(0xB25E00), rgb(0x2B5FD0), rgb(0xC62828),
+                           rgb(0xD3E6F3), rgb(0x8FC79A), rgb(0x8FA5B5), rgb(0x5C8A6A)};
 // Rotlicht: nur der rote Kanal, damit die Augen an die Dunkelheit gewöhnt bleiben
 constexpr Palette NIGHT = {rgb(0x000000), rgb(0x080000), rgb(0x080000), rgb(0x500000), rgb(0x800000), rgb(0xE00000), rgb(0x880000),
-                           rgb(0xB00000), rgb(0xFF0000), rgb(0x780000), rgb(0xFF0000)};
+                           rgb(0xB00000), rgb(0xFF0000), rgb(0x780000), rgb(0xFF0000),
+                           rgb(0x200000), rgb(0x580000), rgb(0x080000), rgb(0x280000)};
 constexpr float CX = 87, CY = 85, R = 80;
 constexpr float RAD = 0.017453293f;
 constexpr size_t LINE = 64;
@@ -91,12 +95,17 @@ void View::pick(const Snapshot& s) {
   pal = red ? &NIGHT : light ? &LIGHT : &DARK;
 }
 
-void View::render(const Snapshot& s, uint32_t ms, uint16_t* px) {
+void View::render(const Snapshot& s, const Overview& o, uint32_t ms, uint16_t* px) {
   Canvas c(px, W, H);
   pick(s);
   c.fill(pal->bg);
   if (screen == SCREEN_PASS) {
     pass(c, s, ms);
+  } else if (screen == SCREEN_MAP) {
+    land(s, px);
+    map(c, s, o, ms);
+  } else if (screen == SCREEN_LIST) {
+    list(c, s, o);
   } else {
     radar(c, s, ms);
     details(c, s, ms);
@@ -310,6 +319,179 @@ void View::pass(Canvas& c, const Snapshot& s, uint32_t ms) {
   duration(a, p.set - p.rise, tr(T_DAY_UNIT));
   snprintf(line, sizeof line, "%s %s", tr(T_DURATION), a);
   c.text(FONT_SMALL, 304, 153, line, pal->dim, Align::Right);
+}
+
+// ---------------------------------------------------------------- Weltkarte
+
+namespace {
+constexpr int MAP_Y = View::H - MAP_H;    // darüber die Kopfzeile
+
+void onMap(float lat, float lon, float& x, float& y) {
+  x = (lon + 180) / MAP_STEP;
+  y = MAP_Y + (MAP_TOP - lat) / MAP_STEP;
+}
+
+// Linie zwischen zwei Orten; über den Kartenrand hinweg wird sie geteilt
+void mapLine(Canvas& c, float lat0, float lon0, float lat1, float lon1, float width, uint16_t col, float alpha) {
+  float x0, y0, x1, y1;
+  onMap(lat0, lon0, x0, y0);
+  onMap(lat1, lon1, x1, y1);
+  if (y0 < MAP_Y || y1 < MAP_Y) return;   // nicht in die Kopfzeile zeichnen
+  const float w = MAP_W;
+  if (x1 - x0 > w / 2) {
+    c.line(x0, y0, x1 - w, y1, width, col, alpha);
+    c.line(x0 + w, y0, x1, y1, width, col, alpha);
+  } else if (x0 - x1 > w / 2) {
+    c.line(x0, y0, x1 + w, y1, width, col, alpha);
+    c.line(x0 - w, y0, x1, y1, width, col, alpha);
+  } else {
+    c.line(x0, y0, x1, y1, width, col, alpha);
+  }
+}
+
+uint16_t mix(uint16_t a, uint16_t b, float t) {
+  const auto part = [&](int shift, int mask) {
+    const float x = a >> shift & mask, y = b >> shift & mask;
+    return int(x + (y - x) * t + 0.5f) << shift;
+  };
+  return uint16_t(part(11, 31) | part(5, 63) | part(0, 31));
+}
+}  // namespace
+
+void View::land(const Snapshot& s, uint16_t* px) {
+  constexpr int SHADES = 13;              // von Nacht über die Dämmerung (Sonne 0 bis 12 Grad unter dem Horizont) bis Tag
+  uint16_t lut[SHADES][16];
+  for (int d = 0; d < SHADES; d++) {
+    const float t = d / float(SHADES - 1);
+    const uint16_t sea = mix(pal->seaNight, pal->seaDay, t), ground = mix(pal->landNight, pal->landDay, t);
+    for (int l = 0; l < 16; l++) lut[d][l] = mix(sea, ground, l / 15.0f);
+  }
+  float sunLat, sunLon;
+  sunPoint(s.now, sunLat, sunLon);
+  float cosHour[MAP_W];
+  for (int x = 0; x < MAP_W; x++) cosHour[x] = cosf(((x + 0.5f) * MAP_STEP - 180 - sunLon) * RAD);
+  const float sd = sinf(sunLat * RAD), cd = cosf(sunLat * RAD), scale = (SHADES - 1) / sinf(12 * RAD);
+  const uint8_t* land = MAP_LAND;
+  uint16_t* p = px + MAP_Y * W;
+  for (int y = 0; y < MAP_H; y++) {
+    const float lat = (MAP_TOP - (y + 0.5f) * MAP_STEP) * RAD, a = sinf(lat) * sd * scale + SHADES - 1, b = cosf(lat) * cd * scale;
+    for (int x = 0; x < MAP_W; x++) {     // a + b cos(h): Sinus der Sonnenhöhe, auf die Stufen gestreckt
+      const float v = a + b * cosHour[x];
+      const int d = v <= 0 ? 0 : v >= SHADES - 1 ? SHADES - 1 : int(v);
+      *p++ = lut[d][x & 1 ? *land++ & 15 : *land >> 4];
+    }
+  }
+}
+
+void View::map(Canvas& c, const Snapshot& s, const Overview& o, uint32_t ms) {
+  char t[LINE], line[LINE * 2];
+  c.rect(0, 0, W, MAP_Y, pal->panel);
+  float x, y, sunLat, sunLon;
+  sunPoint(s.now, sunLat, sunLon);
+  onMap(sunLat, sunLon, x, y);
+  c.disc(x, y, 6, pal->yellow, 0.3f);
+  c.disc(x, y, 3.5f, pal->yellow);
+
+  if (s.ok) {
+    // Bodenspur: Vergangenes blass, Kommendes kräftig
+    const Track& k = o.track;
+    for (int i = 1; i < k.count; i++) {
+      const bool past = k.start + k.step * i <= s.now;
+      if (!past && !(i & 1)) continue;    // gestrichelt wie auf dem Radar
+      mapLine(c, k.lat[i - 1] / 100.0f, k.lon[i - 1] / 100.0f, k.lat[i] / 100.0f, k.lon[i] / 100.0f, past ? 1.2f : 1.6f,
+              past ? pal->text : pal->green, past ? 0.45f : 0.95f);
+    }
+    // Rand des Gebiets, aus dem man ihn über dem Horizont sieht
+    const float r = acosf(6371 / (6371 + fmaxf(s.look.alt, 1))), sl = sinf(s.look.lat * RAD), cl = cosf(s.look.lat * RAD);
+    float la0 = 0, lo0 = 0;
+    for (int i = 0; i <= 48; i++) {
+      const float b = i * 7.5f * RAD, sa = sl * cosf(r) + cl * sinf(r) * cosf(b);
+      const float la = asinf(sa) / RAD;
+      float lo = s.look.lon + atan2f(sinf(b) * sinf(r) * cl, cosf(r) - sl * sa) / RAD;
+      lo += lo > 180 ? -360 : lo < -180 ? 360 : 0;
+      if (i) mapLine(c, la0, lo0, la, lo, 1, pal->yellow, 0.75f);
+      la0 = la, lo0 = lo;
+    }
+  }
+  onMap(o.lat, o.lon, x, y);              // eigener Standort
+  if (y > MAP_Y) {
+    c.disc(x, y, 3.6f, pal->bg);
+    c.disc(x, y, 2.4f, pal->red);
+  }
+  if (s.ok) {
+    const float pulse = (ms % 1600) / 1600.0f;
+    onMap(s.look.lat, s.look.lon, x, y);
+    if (y > MAP_Y + 4) {
+      c.ring(x, y, 4 + pulse * 7, 1.2f, pal->text, 1 - pulse);
+      c.disc(x, y, 5, pal->bg);
+      c.disc(x, y, 3.6f, pal->text);
+      c.disc(x, y, 2, pal->green);
+    }
+  }
+
+  // Kopfzeile: Name, Ort unter dem Satelliten, Countdown
+  c.rect(0, MAP_Y - 1, W, 1, pal->grid, 0.8f);
+  const int w = c.text(Canvas::width(FONT_VALUE, s.name) <= 110 ? FONT_VALUE : FONT_SMALL, 8, 20, s.name, pal->text);
+  if (!s.ok) {
+    c.text(FONT_SMALL, 312, 19, tr(T_NO_DATA), pal->yellow, Align::Right);
+    return;
+  }
+  char ns[16], ew[16];
+  item(ns, tr(T_COMPASS), s.look.lat >= 0 ? 0 : 2);
+  item(ew, tr(T_COMPASS), s.look.lon >= 0 ? 1 : 3);
+  snprintf(line, sizeof line, "%.0f° %s  %.0f° %s", fabsf(s.look.lat), ns, fabsf(s.look.lon), ew);
+  const int left = 18 + w + c.text(FONT_SMALL, 18 + w, 19, line, pal->dim) + 8;
+  if (s.state == PassFinder::Found) {
+    const bool warn = warning(s), blink = warn && ms % 1000 < 500, seen = s.pass.sight == Sight::Visible;
+    duration(t, countdown(s), tr(T_DAY_UNIT));
+    const int cw = Canvas::width(FONT_VALUE, t);
+    const char* label = tr(warn ? T_VISIBLE_IN : s.now >= s.pass.rise ? T_SETS_IN : T_NEXT_PASS);
+    if (left + Canvas::width(FONT_LABEL, label) <= 304 - cw) c.text(FONT_LABEL, 304 - cw, 19, label, pal->dim, Align::Right);
+    if (blink) c.rect(312 - cw - 5, 1, cw + 10, MAP_Y - 3, pal->yellow);
+    c.text(FONT_VALUE, 312, 20, t, blink ? pal->bg : seen ? pal->yellow : s.now >= s.pass.rise ? pal->green : pal->text, Align::Right);
+  } else if (s.sample) {
+    c.text(FONT_LABEL, 312, 19, tr(T_SAMPLE), pal->yellow, Align::Right);
+  }
+  if (s.sample) c.text(FONT_LABEL, 4, 166, tr(T_SAMPLE), pal->yellow);
+}
+
+// ---------------------------------------------------------------- Liste
+
+void View::list(Canvas& c, const Snapshot& s, const Overview& o) {
+  constexpr int TOP = 28, ROW = 20;
+  c.rect(0, 0, W, H, pal->panel);
+  char t[LINE], line[LINE * 2];
+  int x = 10 + c.text(FONT_LABEL, 10, 18, tr(T_PASSES), pal->text) + 8;
+  if (s.sample) c.text(FONT_LABEL, x, 18, tr(T_SAMPLE), pal->yellow);
+  clock(t, s.now, true);
+  c.text(FONT_SMALL, 310, 18, t, pal->dim, Align::Right);
+  c.rect(10, TOP - 3, 300, 1, pal->grid, 0.6f);
+  if (!o.count) {
+    c.text(FONT_VALUE, 160, 98, tr(o.complete ? T_NONE_LISTED : T_SEARCHING), pal->dim, Align::Center);
+    return;
+  }
+  const long today = long(floor(local(s.now) / 86400));
+  for (int i = 0; i < o.count; i++) {
+    const Upcoming& p = o.rows[i].pass;
+    const int y = TOP + i * ROW + 15;
+    const bool running = s.now >= p.rise && s.now <= p.set, seen = p.sight == Sight::Visible;
+    if (running) c.rect(4, TOP + i * ROW, 312, ROW - 1, pal->green, 0.18f);
+    const long day = long(floor(local(p.rise) / 86400));
+    if (day != today) {
+      item(t, tr(T_DAYS), int((day + 4) % 7));
+      c.text(FONT_SMALL, 10, y, t, pal->dim);
+    }
+    clock(t, p.rise, false);
+    c.text(FONT_VALUE, 40, y, t, seen ? pal->yellow : pal->text);
+    const char* name = o.rows[i].name;
+    c.text(Canvas::width(FONT_VALUE, name) <= 118 ? FONT_VALUE : Canvas::width(FONT_SMALL, name) <= 118 ? FONT_SMALL : FONT_LABEL, 100, y, name,
+           o.rows[i].current ? pal->green : pal->text);
+    char dir[16];
+    compass(dir, p.topAz);
+    snprintf(line, sizeof line, "%.0f° %s", p.maxEl, dir);
+    c.text(FONT_SMALL, 282, y, running ? tr(T_NOW) : line, running ? pal->green : pal->dim, Align::Right);
+    if (seen) c.star(301, y - 6, 7, pal->yellow);
+  }
 }
 
 // ---------------------------------------------------------------- WLAN-Info

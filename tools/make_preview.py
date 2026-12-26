@@ -14,11 +14,13 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parent.parent
 W, H = 320, 170
 RISE = 1798263456                        # sichtbarer Überflug am 26.12.2026 über Berlin
-RADAR, PASS = 0, 1
+RADAR, PASS, MAP, LIST = range(4)
 SCENES = {                               # Name: (Zeit, Animation in ms, Ansicht[, Satellit, -1 = Auto-Modus])
     "radar": (RISE + 300, 500, RADAR),
     "radar-warten": (RISE - 1500, 500, RADAR),
     "ueberflug": (RISE - 1500, 500, PASS),
+    "weltkarte": (RISE + 330, 500, MAP),
+    "liste": (RISE - 1500, 500, LIST),
     "auto": (RISE + 1500, 500, RADAR, -1),
 }
 

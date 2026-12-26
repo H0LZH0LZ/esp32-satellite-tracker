@@ -35,6 +35,7 @@ private:
 };
 
 float sunElevation(double t, const Site& site);
+void  sunPoint(double t, float& lat, float& lon);     // hier steht die Sonne gerade im Zenit
 
 // Ab hier ist der Himmel dunkel genug (bürgerliche Dämmerung) und der Satellit hoch genug
 static constexpr float DARK_SUN_EL = -6, VISIBLE_MIN_EL = 10;

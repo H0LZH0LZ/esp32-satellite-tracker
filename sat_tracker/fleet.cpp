@@ -25,6 +25,7 @@ void Fleet::setup(int i) {
   trackers_[i].setSite(site_);
   trackers_[i].setFilter(filter_);
   const Entry& e = entries_[i];
+  if (trackOf_ == e.id) trackOf_ = 0;     // neue Bahndaten: Bodenspur neu rechnen
   trackers_[i].load(e.data, e.name, e.bright, e.sample);
 }
 
@@ -106,6 +107,34 @@ void Fleet::work(double now, int budget) {
     if (best >= 0) current_ = best;       // läuft einer, bleibt er bis zum Untergang: Er hat zuerst begonnen
   }
   trackers_[current_].locate(now);
+
+  if (trackOf_ != entries_[current_].id) { trackOf_ = entries_[current_].id; track_ = Track(); }
+  if (searching()) { planned_ = false; idle_ = 0; return; }   // erst die Hauptsache, dann Karte und Liste
+  trackers_[current_].extend(track_, now, budget);
+  listTurn_ = (listTurn_ + 1) % count_;
+  idle_ = trackers_[listTurn_].lookAhead(now, budget) ? 0 : idle_ + 1;
+  planned_ = idle_ >= count_;
+}
+
+void Fleet::overview(Overview& o) const {
+  o.track = track_;
+  o.lat = float(site_.lat);
+  o.lon = float(site_.lon);
+  o.complete = planned_;
+  o.count = 0;
+  int at[MAX] = {};                       // je Satellit der nächste noch nicht übernommene
+  while (o.count < Overview::ROWS) {
+    int best = -1;
+    for (int i = 0; i < count_; i++) {
+      if (at[i] >= trackers_[i].ahead()) continue;
+      if (best < 0 || trackers_[i].ahead(at[i]).rise < trackers_[best].ahead(at[best]).rise) best = i;
+    }
+    if (best < 0) break;
+    Overview::Row& r = o.rows[o.count++];
+    snprintf(r.name, sizeof r.name, "%s", entries_[best].name);
+    r.current = best == current_;
+    r.pass = trackers_[best].ahead(at[best]++);
+  }
 }
 
 bool Fleet::searching() const {

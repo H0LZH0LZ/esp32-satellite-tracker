@@ -1,14 +1,15 @@
-// Ansichten für das Display: Himmelsradar und nächster Überflug, 320x170 Pixel in RGB565.
+// Ansichten für das Display: Himmelsradar, nächster Überflug, Weltkarte und Liste, 320x170 Pixel in RGB565.
 // Kennt weder WLAN noch Arduino, läuft unverändert auf dem Board, im PC-Test und im Browser.
 #pragma once
 #include "gfx.h"
+#include "fleet.h"
 #include "settings.h"
 #include "texts.h"
 #include "tracker.h"
 
-enum Screen : uint8_t { SCREEN_RADAR, SCREEN_PASS, SCREEN_COUNT };
+enum Screen : uint8_t { SCREEN_RADAR, SCREEN_PASS, SCREEN_MAP, SCREEN_LIST, SCREEN_COUNT };
 
-struct Palette { uint16_t bg, panel, disc, grid, rim, text, dim, green, yellow, blue, red; };
+struct Palette { uint16_t bg, panel, disc, grid, rim, text, dim, green, yellow, blue, red, seaDay, landDay, seaNight, landNight; };
 
 struct NetInfo {                          // für die WLAN-Info auf dem Display
   bool online = false, ap = false;
@@ -29,7 +30,7 @@ public:
   int    (*utcOffset)(double t) = nullptr;   // Sekunden Ortszeit minus UTC zum Zeitpunkt t
 
   // ms: fortlaufende Zeit für die Animation, unabhängig von der Uhrzeit
-  void render(const Snapshot& s, uint32_t ms, uint16_t* px);
+  void render(const Snapshot& s, const Overview& o, uint32_t ms, uint16_t* px);
   void renderInfo(const Snapshot& s, const NetInfo& n, uint16_t* px);
   bool warning(const Snapshot& s) const;  // sichtbarer Überflug steht kurz bevor
   double countdown(const Snapshot& s) const;   // Sekunden bis zum nächsten Ereignis, nur bei state == Found
@@ -41,6 +42,9 @@ private:
   uint16_t ageColor(const Snapshot& s) const;
   void details(Canvas& c, const Snapshot& s, uint32_t ms);
   void pass(Canvas& c, const Snapshot& s, uint32_t ms);
+  void map(Canvas& c, const Snapshot& s, const Overview& o, uint32_t ms);
+  void land(const Snapshot& s, uint16_t* px);    // Kartenhintergrund mit Tag und Nacht
+  void list(Canvas& c, const Snapshot& s, const Overview& o);
   const char* none(const Snapshot& s) const;       // warum kein Überflug dasteht
   const Palette* pal = nullptr;
   const char* tr(Text t) const { return TEXTS[t][lang]; }
