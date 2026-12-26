@@ -36,6 +36,18 @@ def render(exe, jobs):
         yield Image.frombytes("RGB", (W, H), bytes(rgb))
 
 
+def gif(exe, lang, path):
+    jobs = [(RISE + 215 - 12 + i / 10, i * 100, PASS, lang, 0) for i in range(0, 30)]
+    jobs += [(RISE - 10 + i * 5, i * 100, RADAR, lang, 0) for i in range(0, 134)]
+    seq = [f.resize((W * 2, H * 2), Image.NEAREST) for f in render(exe, jobs)]
+    sample = Image.new("RGB", (W * 2, H * 2 * 6))
+    for k in range(6):
+        sample.paste(seq[k * len(seq) // 6], (0, k * H * 2))
+    pal = sample.quantize(64, method=Image.Quantize.MEDIANCUT)
+    seq = [f.quantize(palette=pal, dither=Image.Dither.NONE) for f in seq]
+    seq[0].save(path, save_all=True, append_images=seq[1:], duration=100, loop=0, optimize=True)
+
+
 def main():
     out = ROOT / "docs/img"
     out.mkdir(parents=True, exist_ok=True)
@@ -48,16 +60,9 @@ def main():
         names = [n + suffix for n in SCENES for suffix in ("", "-en")]
         for name, img in zip(names, render(exe, jobs)):
             img.resize((W * 3, H * 3), Image.NEAREST).save(out / f"{name}.png", optimize=True)
-        # GIF: Vorwarnung, dann der ganze Überflug im Zeitraffer
-        jobs = [(RISE + 215 - 12 + i / 10, i * 100, PASS, 0, 0) for i in range(0, 30)]
-        jobs += [(RISE - 10 + i * 5, i * 100, RADAR, 0, 0) for i in range(0, 134)]
-        seq = [f.resize((W * 2, H * 2), Image.NEAREST) for f in render(exe, jobs)]
-        sample = Image.new("RGB", (W * 2, H * 2 * 6))
-        for k in range(6):
-            sample.paste(seq[k * len(seq) // 6], (0, k * H * 2))
-        pal = sample.quantize(64, method=Image.Quantize.MEDIANCUT)
-        seq = [f.quantize(palette=pal, dither=Image.Dither.NONE) for f in seq]
-        seq[0].save(out / "ueberflug.gif", save_all=True, append_images=seq[1:], duration=100, loop=0, optimize=True)
+        # GIF je Sprache: Vorwarnung, dann der ganze Überflug im Zeitraffer
+        for lang, suffix in ((0, ""), (1, "-en")):
+            gif(exe, lang, out / f"ueberflug{suffix}.gif")
     for f in sorted(out.iterdir()):
         print(f"{f.name}: {f.stat().st_size / 1024:.0f} KB")
 

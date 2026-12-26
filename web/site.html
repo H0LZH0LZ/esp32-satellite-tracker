@@ -1,0 +1,475 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Satelliten-Tracker für das LILYGO T-Display-S3</title>
+<meta name="description" content="Zeigt, wo ISS und andere Satelliten am Himmel stehen und wann der nächste Überflug kommt. Firmware direkt im Browser installieren, mit Demo.">
+<script>
+// Sprache und Darstellung vor dem ersten Zeichnen setzen. Dieselben Schlüssel wie die Webseite des Geräts und die Demo;
+// die Vorsilbe trennt sie von den anderen Projekten auf h0lzh0lz.github.io.
+var KEY='satellite.';
+try{const m=localStorage.getItem(KEY+'theme');if(m==='light'||m==='dark'){document.documentElement.dataset.theme=m;document.documentElement.style.colorScheme=m}
+ if(localStorage.getItem(KEY+'navoff')==='1')document.documentElement.classList.add('navoff');
+ const l=localStorage.getItem(KEY+'lang');document.documentElement.lang=l==='de'||l==='en'?l:((navigator.language||'de').slice(0,2)==='de'?'de':'en')}catch(e){}
+{const q=/[?&]lang=(de|en)\b/.exec(location.search);if(q)document.documentElement.lang=q[1]}   // ?lang=… erzwingt die Sprache, ohne sie zu merken</script>
+<style>
+/* Gestaltung und Aufbau aus esp32-mini-cpu (MIT), wie alle Projektseiten. Schrift Raleway (SIL OFL 1.1) */
+@font-face{font-family:'Raleway';src:url(font.woff2) format('woff2');font-weight:100 900;font-display:swap}
+:root{--bg:#f2f2f5;--card:#fff;--fg:#000;--mute:#38383d;--line:#e3e3e8;--acc:#0b7434;--accfg:#fff;--card2:#f2f2f5;--hov:#e9e9ee;--rad:4px;
+ --sans:'Raleway',system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#000;--card:#1c1c1e;--fg:#fff;--mute:#d0d0d6;--line:#2c2c2e;--acc:#2fe070;--accfg:#000;--card2:#000;--hov:#2c2c2e}}
+:root[data-theme="dark"]{--bg:#000;--card:#1c1c1e;--fg:#fff;--mute:#d0d0d6;--line:#2c2c2e;--acc:#2fe070;--accfg:#000;--card2:#000;--hov:#2c2c2e}
+*{box-sizing:border-box}
+b,strong{font-weight:600}
+html{background:var(--card)}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--fg);font:300 16px/1.45 var(--sans);letter-spacing:.01em;font-variant-numeric:lining-nums;
+ -webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;-webkit-text-size-adjust:100%;
+ padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+a{color:var(--acc)}
+/* Sprache: jeweils die andere ausblenden */
+html[lang="de"] [data-l="en"],html[lang="en"] [data-l="de"]{display:none!important}
+
+main{max-width:640px;margin:0 auto;padding:calc(80px + env(safe-area-inset-top)) 16px 32px}
+@media (min-width:1000px){main{max-width:760px}}
+/* Kopfleiste über die volle Breite, Titel links, Versions-Badge */
+h1{position:fixed;inset:0 0 auto;top:env(safe-area-inset-top);z-index:22;height:64px;margin:0;display:flex;align-items:center;
+ padding:0 16px 0 calc(env(safe-area-inset-left) + 68px);background:var(--card);border-bottom:1px solid var(--line);
+ font-size:17px;font-weight:600;letter-spacing:.01em}
+h1>span{white-space:nowrap;font-size:clamp(13px,4.4vw,17px)}
+h1 .ver{display:inline-block;margin-left:8px;padding:1px 8px;border-radius:var(--rad);background:var(--acc);color:var(--accfg);font-size:12px;font-weight:600;letter-spacing:.02em;vertical-align:2px}
+#prog{position:fixed;top:env(safe-area-inset-top);left:0;right:0;height:3px;z-index:36;background:var(--acc);transform:scaleX(0);transform-origin:0 0;pointer-events:none}
+
+/* Abschnitte: fette Überschrift, Inhalt als Karte, aufklappbar */
+h2{display:flex;align-items:center;min-height:52px;margin:0;padding:0;font-size:18px;font-weight:700;scroll-margin-top:calc(env(safe-area-inset-top) + 64px)}
+h2.coll{cursor:pointer;justify-content:space-between;user-select:none;-webkit-tap-highlight-color:transparent}
+h2.coll::after{content:"";width:8px;height:8px;margin:0 10px 4px 0;border:solid var(--acc);border-width:0 2px 2px 0;transition:transform .2s;transform:rotate(-135deg) translate(-2px,-2px)}
+.grp.closed>h2.coll::after{transform:rotate(45deg)}
+.grp.closed>section{display:none}
+section{background:var(--card);border:1px solid var(--line);border-radius:var(--rad);margin:0 0 20px;padding:6px 16px}
+#allBtn{margin-left:auto;height:34px;padding:0 12px;border:1px solid var(--line);border-radius:var(--rad);background:var(--card);color:var(--acc);font:600 13px var(--sans);cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center}
+#allBtn:hover{background:var(--hov)}
+#allBtn .ic{width:14px;height:14px;margin-right:7px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+@media (max-width:360px){#allBtn{width:40px;padding:0;justify-content:center}#allBtn .tx{display:none}#allBtn .ic{margin:0}}
+
+/* Überblick als Hero-Fläche: Animation vom Board + Kurzbeschreibung */
+.intro{padding:20px;border-top:4px solid var(--acc)}
+.intro img{display:block;width:100%;height:auto;border-radius:var(--rad);background:#000;image-rendering:pixelated}
+.intro [hidden]{display:none!important}
+.intro b{display:block;font-size:22px;line-height:1.2;margin:16px 0 8px}
+.intro p{margin:0;font-size:14px;color:var(--mute)}
+
+/* Links & Dokumente als Kacheln */
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,200px),1fr));gap:12px;padding:0;border:0;background:transparent}
+.grp.closed>.tiles{display:none}
+.row{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;min-height:76px;padding:12px 14px;
+ border:1px solid var(--line);border-left:4px solid var(--acc);border-radius:var(--rad);background:var(--card);color:var(--fg);text-decoration:none;font-size:15px;font-weight:700}
+.row:hover{background:var(--hov)}
+.row .note{display:block;font-size:12.5px;line-height:1.35;color:var(--mute);margin-top:2px;font-weight:400}
+.row>span:last-child{color:var(--acc);font-size:18px;flex:none}
+
+/* Inhalte */
+.doc{font-size:15px;line-height:1.5;padding:4px 16px 10px}
+.doc p,.doc ul,.doc ol{margin:10px 0}.doc ul,.doc ol{padding-left:20px}.doc li{margin:3px 0}
+.doc h3{font-size:16px;font-weight:700;padding-left:10px;border-left:3px solid var(--acc);margin:34px 0 6px}
+.doc>div>h3:first-child{margin-top:16px}
+.doc table{border-collapse:collapse;width:100%;font-size:13.5px;line-height:1.35}
+.doc th{font-weight:600;text-align:left;color:var(--fg);background:var(--card2);padding:8px}
+.doc td{border-top:1px solid var(--line);padding:8px;vertical-align:top}
+.doc .tw{overflow-x:auto;margin:10px 0}
+.doc code{font:12px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:var(--card2);padding:1px 4px;border-radius:var(--rad)}
+.doc pre{font:12.5px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:var(--card2);border:1px solid var(--line);border-radius:var(--rad);padding:10px;overflow-x:auto}
+.doc .note,.doc .warn{border-left:3px solid var(--acc);background:var(--card2);border-radius:0 var(--rad) var(--rad) 0;padding:8px 12px;margin:10px 0;font-size:13px}
+.doc .warn{border-left-color:#b45309}
+.doc .step{display:flex;gap:10px;margin:10px 0}
+.doc .step b.n{flex:none;width:24px;height:24px;border-radius:var(--rad);background:var(--acc);color:var(--accfg);display:flex;align-items:center;justify-content:center;font-size:12px}
+.doc .small{font-size:12.5px;color:var(--mute)}
+.doc .sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+kbd{font:600 12px var(--sans);border:1px solid var(--line);border-bottom-width:2px;border-radius:var(--rad);padding:0 5px;background:var(--card2)}
+
+/* Firmware im Browser installieren (ESP Web Tools) */
+esp-web-install-button{display:block;margin:10px 0 14px}
+.flashbtn{font:inherit;font-weight:700;font-size:16px;padding:12px 20px;border:0;border-radius:var(--rad);background:var(--acc);color:var(--accfg);cursor:pointer}
+.flashbtn:hover{filter:brightness(1.08)}
+.flashmsg{display:block;padding:10px 12px;border-left:4px solid #b45309;background:var(--card2);border-radius:var(--rad)}
+
+/* Seitenmenü */
+#menuBtn{position:fixed;top:calc(env(safe-area-inset-top) + 10px);left:calc(env(safe-area-inset-left) + 10px);z-index:30;width:44px;height:44px;padding:0;margin:0;
+ border:0;border-radius:var(--rad);background:transparent;color:var(--fg);font:600 22px/1 var(--sans);cursor:pointer}
+#menuBtn:hover{background:var(--hov)}
+#nav{position:fixed;top:0;bottom:0;left:0;z-index:40;width:min(78vw,280px);background:var(--card);border-right:1px solid var(--line);
+ padding:calc(env(safe-area-inset-top) + 16px) 12px 16px calc(env(safe-area-inset-left) + 12px);transform:translateX(-105%);transition:transform .25s ease;overflow-y:auto}
+#nav.open{transform:none}
+#nav h3{font-size:13px;color:var(--mute);text-transform:uppercase;letter-spacing:.06em;margin:4px 8px 12px}
+#nav a{display:flex;align-items:center;min-height:44px;padding:0 12px;border-radius:var(--rad);color:var(--fg);text-decoration:none;font-weight:400}
+#nav a:hover,#nav a.cur{background:var(--hov)}#nav a.cur{color:var(--acc)}
+#nav .navopt{margin:0 12px 10px}
+#nav .navopt+h3{margin-top:18px;padding-top:16px;border-top:1px solid var(--line)}
+#nav label{display:block;color:var(--mute);font-size:14px;margin:0 0 6px}
+#nav select{font:inherit;font-size:16px;width:100%;min-height:44px;padding:0 10px;margin-bottom:6px;border:1px solid var(--line);border-radius:var(--rad);background:var(--card2);color:var(--fg)}
+#shade{position:fixed;inset:0;z-index:35;background:rgba(0,0,0,.35);opacity:0;pointer-events:none;transition:opacity .25s}
+#shade.open{opacity:1;pointer-events:auto}
+/* Breite Bildschirme: Menü bleibt links stehen (mit ☰ einklappbar) */
+@media (min-width:1100px){
+ #nav{transform:none;width:280px;z-index:20;top:calc(env(safe-area-inset-top) + 64px);padding-top:16px;transition:transform .25s ease,visibility 0s}
+ main,footer.copy{transition:margin-left .25s ease}
+ html.navoff #nav{transform:translateX(-105%);visibility:hidden;transition:transform .25s ease,visibility 0s .25s}
+ html.navoff main,html.navoff footer.copy{margin-left:0}
+ main{margin-left:280px;max-width:none;padding:calc(80px + env(safe-area-inset-top)) 40px 40px}
+ main>*:not(h1){max-width:900px;margin-left:auto;margin-right:auto}
+ #shade{display:none}
+ footer.copy{margin-left:280px}}
+/* Fußzeile mit Copyright, ohne eigenen Hintergrund */
+footer.copy{text-align:center;font-size:12px;color:var(--mute);opacity:.7;padding:8px 16px calc(24px + env(safe-area-inset-bottom))}
+/* Handy: Menü schließt nur über den Menüknopf oben links (✕), wie auf allen Projektseiten */
+@media (max-width:1099.98px){#menuBtn{z-index:45}#nav{padding-top:calc(env(safe-area-inset-top) + 64px)}}
+.intro .btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:8px 18px;border-radius:var(--rad);background:var(--acc);color:var(--accfg);font-weight:600;text-decoration:none}
+.btn.sec{background:var(--card2);color:var(--fg);border:1px solid var(--line)}
+.pics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:14px;margin:14px 0}
+.pics figure{margin:0}.pics img{display:block;width:100%;height:auto;border-radius:var(--rad);background:#000}.pics figcaption{font-size:13px;color:var(--mute);margin-top:6px}
+.flashbtn{min-height:48px}
+</style>
+<!-- ESP Web Tools (Apache License 2.0): flasht per WebSerial aus dem Browser -->
+<script type="module" src="ewt/install-button.js"></script>
+</head>
+<body>
+<div id="prog" aria-hidden="true"></div>
+<button id="menuBtn" aria-label="Menü / Menu" aria-controls="nav" aria-expanded="false">☰</button>
+<nav id="nav" aria-hidden="true">
+ <div class="navopt"><label for="sLang"><span data-l="de">Sprache</span><span data-l="en">Language</span></label>
+  <select id="sLang"><option value="de">Deutsch</option><option value="en">English</option></select></div>
+ <div class="navopt"><label for="sTheme"><span data-l="de">Darstellung</span><span data-l="en">Appearance</span></label>
+  <select id="sTheme"><option value="auto">Automatisch</option><option value="light">Hell</option><option value="dark">Dunkel</option></select></div>
+ <h3><span data-l="de">Abschnitte</span><span data-l="en">Sections</span></h3>
+ <a href="#project" class="cur"><span data-l="de">Projekt</span><span data-l="en">Project</span></a>
+ <a href="#links"><span data-l="de">Links &amp; Dokumente</span><span data-l="en">Links &amp; documents</span></a>
+ <a href="#overview"><span data-l="de">Überblick</span><span data-l="en">Overview</span></a>
+ <a href="#hardware"><span data-l="de">Hardware</span><span data-l="en">Hardware</span></a>
+ <a href="#install"><span data-l="de">Installation</span><span data-l="en">Installation</span></a>
+ <a href="#usage"><span data-l="de">Bedienung</span><span data-l="en">Operation</span></a>
+ <a href="#tech"><span data-l="de">Technik</span><span data-l="en">Technology</span></a>
+ <a href="#trouble"><span data-l="de">Fehlersuche</span><span data-l="en">Troubleshooting</span></a>
+ <a href="#origin"><span data-l="de">Herkunft und Lizenzen</span><span data-l="en">Origins and licences</span></a>
+</nav>
+<div id="shade"></div>
+
+<main>
+<h1><span><span data-l="de">Satelliten-Tracker</span><span data-l="en">Satellite tracker</span><span class="ver">v__VERSION__</span></span></h1>
+
+<div class="grp"><h2 id="project"><span data-l="de">Projekt</span><span data-l="en">Project</span>
+ <button type="button" id="allBtn" data-open="1"></button></h2>
+<section class="intro">
+ <img data-l="de" src="img/ueberflug.gif" width="640" height="340" alt="Überflug der ISS im Zeitraffer">
+ <img data-l="en" src="img/ueberflug-en.gif" width="640" height="340" alt="ISS pass in time lapse">
+ <b data-l="de">Wo ist die ISS gerade?</b><b data-l="en">Where is the ISS right now?</b>
+ <p data-l="de">Ein kleines Himmelsradar für das LILYGO T-Display-S3: Es zeigt, wo ISS und andere Satelliten stehen, wann der nächste Überflug kommt und ob du ihn mit bloßem Auge sehen kannst.</p>
+ <p data-l="en">A small sky radar for the LILYGO T-Display-S3: it shows where the ISS and other satellites are, when the next pass is due and whether you can see it with the naked eye.</p>
+ <div class="btns" data-l="de"><a class="btn" href="demo/?lang=de">Demo ausprobieren</a><a class="btn sec" href="#install">Firmware installieren</a></div>
+ <div class="btns" data-l="en"><a class="btn" href="demo/?lang=en">Try the demo</a><a class="btn sec" href="#install">Install firmware</a></div>
+</section></div>
+
+<div class="grp"><h2 id="links" class="coll" role="button" tabindex="0" aria-expanded="true"><span data-l="de">Links &amp; Dokumente</span><span data-l="en">Links &amp; documents</span></h2>
+<section class="tiles">
+ <a class="row" data-l="de" href="demo/?lang=de"><span>Demo<small class="note">Die Webseite des Geräts mit simuliertem Display, ohne Board</small></span><span>›</span></a>
+ <a class="row" data-l="en" href="demo/?lang=en"><span>Demo<small class="note">The web page of the device with a simulated display, no board needed</small></span><span>›</span></a>
+ <a class="row" data-l="de" href="#install"><span>Firmware installieren<small class="note">Direkt im Browser auf das Board schreiben</small></span><span>›</span></a>
+ <a class="row" data-l="en" href="#install"><span>Install firmware<small class="note">Write it to the board right from the browser</small></span><span>›</span></a>
+ <a class="row" target="_blank" rel="noopener" data-l="de" href="https://github.com/H0LZH0LZ/esp32-satellite-tracker"><span>GitHub<small class="note">Quellcode, Werkzeuge und Tests</small></span><span>›</span></a>
+ <a class="row" target="_blank" rel="noopener" data-l="en" href="https://github.com/H0LZH0LZ/esp32-satellite-tracker/blob/main/README.en.md"><span>GitHub<small class="note">Source code, tools and tests</small></span><span>›</span></a>
+ <a class="row" target="_blank" rel="noopener" data-l="de" href="https://celestrak.org"><span>CelesTrak<small class="note">Quelle der Bahndaten, Suche nach Katalognummern</small></span><span>›</span></a>
+ <a class="row" target="_blank" rel="noopener" data-l="en" href="https://celestrak.org"><span>CelesTrak<small class="note">Source of the orbit data, search for catalogue numbers</small></span><span>›</span></a>
+</section></div>
+
+<div class="grp"><h2 id="overview" class="coll" role="button" tabindex="0" aria-expanded="true"><span data-l="de">Überblick</span><span data-l="en">Overview</span></h2>
+<section class="doc">
+ <div data-l="de">
+  <div class="pics">
+   <figure><img src="img/radar.png" width="960" height="510" alt="Himmelsradar mit der Bahn der ISS"><figcaption><b>Himmelsradar:</b> Norden oben, Osten rechts, der Rand ist der Horizont, die Mitte der Punkt über dir</figcaption></figure>
+   <figure><img src="img/ueberflug.png" width="960" height="510" alt="Countdown bis zum nächsten Überflug"><figcaption><b>Nächster Überflug:</b> Countdown, Beginn, Höchststand, Ende und ob man ihn sieht</figcaption></figure>
+  </div>
+  <ul>
+   <li><b>Sechs Satelliten ab Werk:</b> ISS, Tiangong, Hubble, der Wettersatellit Meteor M2-4 und die Amateurfunksatelliten SO-50 und RS-44. Bis zu zwölf sind möglich, weitere kommen über ihre Katalognummer dazu.</li>
+   <li><b>Sichtbarkeit:</b> Gelb ist die Bahn dort, wo man den Satelliten mit bloßem Auge sieht. Grün heißt: in der Sonne, aber der Himmel ist zu hell oder der Satellit zu tief oder zu schwach. Blau ist der Erdschatten.</li>
+   <li><b>Vorwarnung:</b> Vor einem sichtbaren Überflug blinkt der Countdown.</li>
+   <li><b>Auto-Modus:</b> zeigt immer den Satelliten, der gerade überfliegt oder als Nächstes kommt.</li>
+   <li><b>Rotlicht</b> für draußen, damit sich die Augen nicht neu an die Dunkelheit gewöhnen müssen.</li>
+  </ul>
+  <p class="note">Hubble steigt nördlich von etwa 51° Breite nie über den Horizont. Dort steht meist „Kein Überflug in 3 Tagen“, das ist kein Fehler.</p>
+ </div>
+ <div data-l="en">
+  <div class="pics">
+   <figure><img src="img/radar-en.png" width="960" height="510" alt="Sky radar with the track of the ISS"><figcaption><b>Sky radar:</b> north is up, east is right, the rim is the horizon, the centre is the point above you</figcaption></figure>
+   <figure><img src="img/ueberflug-en.png" width="960" height="510" alt="Countdown to the next pass"><figcaption><b>Next pass:</b> countdown, start, peak, end and whether you can see it</figcaption></figure>
+  </div>
+  <ul>
+   <li><b>Six satellites out of the box:</b> ISS, Tiangong, Hubble, the weather satellite Meteor M2-4 and the amateur radio satellites SO-50 and RS-44. Up to twelve are possible, add more by catalogue number.</li>
+   <li><b>Visibility:</b> the track is yellow where you can see the satellite with the naked eye. Green means sunlit, but the sky is too bright or the satellite too low or too faint. Blue is Earth's shadow.</li>
+   <li><b>Early warning:</b> the countdown blinks before a visible pass.</li>
+   <li><b>Auto mode:</b> always shows the satellite that is passing over now or comes next.</li>
+   <li><b>Red light</b> for outdoors, so your eyes do not have to adapt to the dark again.</li>
+  </ul>
+  <p class="note">Hubble never rises above the horizon north of about 51° latitude. You will mostly read “No pass within 3 days” there, which is not a fault.</p>
+ </div>
+</section></div>
+
+<div class="grp"><h2 id="hardware" class="coll" role="button" tabindex="0" aria-expanded="true"><span data-l="de">Hardware</span><span data-l="en">Hardware</span></h2>
+<section class="doc">
+ <div data-l="de">
+  <p>Du brauchst nur ein <b><a href="https://github.com/Xinyuan-LilyGO/T-Display-S3" target="_blank" rel="noopener">LILYGO T-Display-S3</a></b> und ein USB-C-Datenkabel. Nichts wird verdrahtet.</p>
+  <div class="tw"><table>
+   <tr><td>Chip</td><td>ESP32-S3R8, 16 MB Flash, 8 MB PSRAM</td></tr>
+   <tr><td>Display</td><td>1,9", ST7789, 320 × 170 Pixel, 8-Bit-Parallelbus</td></tr>
+   <tr><td>Tasten</td><td>BOOT (GPIO 0) und KEY (GPIO 14)</td></tr>
+   <tr><td>WLAN</td><td>2,4 GHz</td></tr>
+  </table></div>
+  <p class="warn">Die Firmware passt <b>nicht</b> auf die Versionen AMOLED, Pro und Long. Die Touch-Version sollte gehen, der Touchscreen wird aber nicht benutzt.</p>
+ </div>
+ <div data-l="en">
+  <p>All you need is a <b><a href="https://github.com/Xinyuan-LilyGO/T-Display-S3" target="_blank" rel="noopener">LILYGO T-Display-S3</a></b> and a USB-C data cable. No wiring.</p>
+  <div class="tw"><table>
+   <tr><td>Chip</td><td>ESP32-S3R8, 16 MB flash, 8 MB PSRAM</td></tr>
+   <tr><td>Display</td><td>1.9", ST7789, 320 × 170 pixels, 8-bit parallel bus</td></tr>
+   <tr><td>Buttons</td><td>BOOT (GPIO 0) and KEY (GPIO 14)</td></tr>
+   <tr><td>Wi-Fi</td><td>2.4 GHz</td></tr>
+  </table></div>
+  <p class="warn">The firmware does <b>not</b> fit the AMOLED, Pro and Long versions. The touch version should work, but the touch screen is not used.</p>
+ </div>
+</section></div>
+
+<div class="grp"><h2 id="install" class="coll" role="button" tabindex="0" aria-expanded="true"><span data-l="de">Installation</span><span data-l="en">Installation</span></h2>
+<section class="doc">
+ <div data-l="de">
+  <p class="warn"><b>Vorschau:</b> Diese Firmware wurde noch nicht auf dem Board getestet.</p>
+  <p>Die Firmware lässt sich direkt von dieser Seite aufspielen, mit <b>Chrome oder Edge am PC</b> (Windows, macOS, Linux) oder auf dem Chromebook.</p>
+  <div class="step"><b class="n">1</b><div>Board mit einem USB-Datenkabel anschließen.</div></div>
+  <div class="step"><b class="n">2</b><div><b>„Firmware installieren“</b> anklicken und den Anschluss wählen (meist „USB JTAG/serial debug unit“).</div></div>
+  <div class="step"><b class="n">3</b><div><b>„Satelliten-Tracker installieren“</b> wählen, bestätigen und ein bis zwei Minuten warten. Danach das Board einmal ab- und wieder anstecken.</div></div>
+  <esp-web-install-button manifest="manifest.json">
+   <button slot="activate" class="flashbtn">Firmware installieren</button>
+   <span slot="unsupported" class="flashmsg">Dieser Browser kann nicht auf USB-Geräte zugreifen. Bitte Chrome oder Edge am PC verwenden.</span>
+   <span slot="not-allowed" class="flashmsg">Die Installation geht nur über eine sichere Verbindung (https).</span>
+  </esp-web-install-button>
+  <p class="note"><b>Update:</b> Fragt das Fenster, ob das Gerät gelöscht werden soll, den Haken weglassen. Dann bleiben WLAN, Standort und Satelliten erhalten.</p>
+  <p class="small">Firmware-Stand: <span class="fwver">–</span></p>
+  <h3>Einrichten</h3>
+  <div class="step"><b class="n">1</b><div>Beim ersten Start öffnet das Gerät das WLAN <b>Satelliten-Tracker</b> und zeigt es auf dem Display an.</div></div>
+  <div class="step"><b class="n">2</b><div>Mit dem Handy verbinden. Die Einstellungsseite öffnet sich meist von selbst, sonst <code>http://192.168.4.1</code> aufrufen.</div></div>
+  <div class="step"><b class="n">3</b><div>Unter <b>WLAN</b> das eigene Netz auswählen, Passwort eingeben, speichern. Bis zu 8 Netze sind möglich.</div></div>
+  <div class="step"><b class="n">4</b><div>Zurück im Heimnetz <code>http://satellite-tracker.local</code> öffnen und den <b>Standort</b> einstellen. Bis dahin gilt Berlin.</div></div>
+ </div>
+ <div data-l="en">
+  <p class="warn"><b>Preview:</b> this firmware has not been tested on the board yet.</p>
+  <p>You can install the firmware right from this page, with <b>Chrome or Edge on a PC</b> (Windows, macOS, Linux) or on a Chromebook.</p>
+  <div class="step"><b class="n">1</b><div>Connect the board with a USB data cable.</div></div>
+  <div class="step"><b class="n">2</b><div>Click <b>“Install firmware”</b> and pick the port (usually “USB JTAG/serial debug unit”).</div></div>
+  <div class="step"><b class="n">3</b><div>Choose <b>“Install Satelliten-Tracker”</b>, confirm and wait one to two minutes. Then unplug the board and plug it back in once.</div></div>
+  <esp-web-install-button manifest="manifest.json">
+   <button slot="activate" class="flashbtn">Install firmware</button>
+   <span slot="unsupported" class="flashmsg">This browser cannot access USB devices. Please use Chrome or Edge on a PC.</span>
+   <span slot="not-allowed" class="flashmsg">Installing only works over a secure connection (https).</span>
+  </esp-web-install-button>
+  <p class="note"><b>Update:</b> if the dialog asks whether to erase the device, leave the box unticked. Wi-Fi, location and satellites are then kept.</p>
+  <p class="small">Firmware version: <span class="fwver">–</span></p>
+  <h3>Setup</h3>
+  <div class="step"><b class="n">1</b><div>On first start the device opens the Wi-Fi <b>Satelliten-Tracker</b> and shows it on the display.</div></div>
+  <div class="step"><b class="n">2</b><div>Join it with your phone. The settings page usually opens by itself, otherwise go to <code>http://192.168.4.1</code>.</div></div>
+  <div class="step"><b class="n">3</b><div>Pick your own network under <b>Wi-Fi</b>, enter the password and save. Up to 8 networks are possible.</div></div>
+  <div class="step"><b class="n">4</b><div>Back in your home network open <code>http://satellite-tracker.local</code> and set the <b>location</b>. Until then it is Berlin.</div></div>
+ </div>
+</section></div>
+
+<div class="grp"><h2 id="usage" class="coll" role="button" tabindex="0" aria-expanded="true"><span data-l="de">Bedienung</span><span data-l="en">Operation</span></h2>
+<section class="doc">
+ <div data-l="de">
+  <div class="tw"><table>
+   <tr><th>Taste</th><th>kurz</th><th>lang</th></tr>
+   <tr><td><kbd>BOOT</kbd></td><td>nächster Satellit</td><td>WLAN-Info, öffnet das Setup-WLAN für 5 Minuten</td></tr>
+   <tr><td><kbd>KEY</kbd></td><td>nächste Ansicht</td><td>Auto-Modus ein und aus; 2 Sekunden halten: Rotlicht</td></tr>
+  </table></div>
+  <h3>Webseite des Geräts</h3>
+  <p>Unter <code>http://satellite-tracker.local</code> gibt es ein Live-Bild und alle Einstellungen. Sie wirken sofort und werden gespeichert. Ansehen kannst du sie auch in der <a href="demo/?lang=de">Demo</a>.</p>
+  <ul>
+   <li><b>Satelliten:</b> auswählen, über die Katalognummer hinzufügen, entfernen</li>
+   <li><b>Standort:</b> Ortssuche oder Koordinaten, Höhe, Zeitzone</li>
+   <li><b>Überflüge:</b> Mindesthöhe, nur sichtbare, Vorwarnzeit</li>
+   <li><b>Anzeige:</b> dunkel, hell oder automatisch, Rotlicht, Helligkeit, km oder Meilen, gedrehtes Bild</li>
+   <li><b>WLAN, Status, Protokoll, Zurücksetzen</b></li>
+  </ul>
+  <p class="note">Die Seite hat kein Passwort: Jeder in deinem Heimnetz kann die Einstellungen ändern. WLAN-Passwörter zeigt sie nie an.</p>
+ </div>
+ <div data-l="en">
+  <div class="tw"><table>
+   <tr><th>Button</th><th>short press</th><th>long press</th></tr>
+   <tr><td><kbd>BOOT</kbd></td><td>next satellite</td><td>Wi-Fi info, opens the setup Wi-Fi for 5 minutes</td></tr>
+   <tr><td><kbd>KEY</kbd></td><td>next view</td><td>auto mode on and off; hold for 2 seconds: red light</td></tr>
+  </table></div>
+  <h3>Web page of the device</h3>
+  <p>At <code>http://satellite-tracker.local</code> you find a live picture and all settings. They take effect at once and are saved. You can also try them in the <a href="demo/?lang=en">demo</a>.</p>
+  <ul>
+   <li><b>Satellites:</b> select, add by catalogue number, remove</li>
+   <li><b>Location:</b> place search or coordinates, elevation, time zone</li>
+   <li><b>Passes:</b> minimum elevation, visible ones only, warning time</li>
+   <li><b>Display:</b> dark, light or automatic, red light, brightness, km or miles, rotated picture</li>
+   <li><b>Wi-Fi, status, log, reset</b></li>
+  </ul>
+  <p class="note">The page has no password: anyone in your home network can change the settings. It never shows Wi-Fi passwords.</p>
+ </div>
+</section></div>
+
+<div class="grp"><h2 id="tech" class="coll" role="button" tabindex="0" aria-expanded="true"><span data-l="de">Technik</span><span data-l="en">Technology</span></h2>
+<section class="doc">
+ <div data-l="de">
+  <p>Das Gerät berechnet die Bahnen selbst mit dem Modell <b>SGP4</b>. Aus dem Internet kommen nur Uhrzeit und Bahndaten.</p>
+  <h3>Genauigkeit</h3>
+  <div class="tw"><table>
+   <tr><th>Vergleich</th><th>größte Abweichung</th></tr>
+   <tr><td>Prüfdaten von Vallado, 667 Punkte</td><td>0,1 mm</td></tr>
+   <tr><td>Skyfield, Richtung und Höhe am Himmel</td><td>0,014°</td></tr>
+   <tr><td>Skyfield, 154 Überflüge, Auf- und Untergang</td><td>1,3 s</td></tr>
+   <tr><td>Skyfield, sichtbares Zeitfenster</td><td>0,5 s</td></tr>
+  </table></div>
+  <p class="small">Das ist der Rechenfehler, gemessen am PC. Dazu kommt das Alter der Bahndaten, bei der ISS schon nach wenigen Tagen mehrere Sekunden.</p>
+  <h3>Wann ist ein Überflug sichtbar?</h3>
+  <p>Wenn der Satellit hell genug ist, von der Sonne beschienen wird und mindestens 10° hoch steht, während die Sonne für dich mindestens 6° unter dem Horizont ist.</p>
+  <h3>Bahndaten</h3>
+  <p>Sie kommen verschlüsselt und mit geprüftem Zertifikat von CelesTrak, je Satellit höchstens zweimal am Tag, und bleiben im Flash. Nach Fehlern wartet das Gerät immer länger, damit CelesTrak die Adresse nicht sperrt. Das Alter steht auf dem Display: ab 7 Tagen gelb, ab 21 Tagen rot.</p>
+  <h3>Aufbau</h3>
+  <p>Bahnrechnung und Zeichencode kennen kein WLAN und kein Arduino. Derselbe Code läuft auf dem Board, in den Tests am PC und als WebAssembly in der Demo. Auf dem Board rechnet ein Kern, der andere zeichnet, damit die Anzeige nie stockt.</p>
+ </div>
+ <div data-l="en">
+  <p>The device calculates the orbits itself using the <b>SGP4</b> model. Only time and orbit data come from the internet.</p>
+  <h3>Accuracy</h3>
+  <div class="tw"><table>
+   <tr><th>Compared with</th><th>largest deviation</th></tr>
+   <tr><td>Vallado's test data, 667 points</td><td>0.1 mm</td></tr>
+   <tr><td>Skyfield, direction and elevation in the sky</td><td>0.014°</td></tr>
+   <tr><td>Skyfield, 154 passes, rise and set</td><td>1.3 s</td></tr>
+   <tr><td>Skyfield, visible time window</td><td>0.5 s</td></tr>
+  </table></div>
+  <p class="small">This is the calculation error, measured on a PC. The age of the orbit data adds to it, for the ISS several seconds after only a few days.</p>
+  <h3>When is a pass visible?</h3>
+  <p>When the satellite is bright enough, in sunlight and at least 10° high while the sun is at least 6° below your horizon.</p>
+  <h3>Orbit data</h3>
+  <p>It comes from CelesTrak, encrypted and with a checked certificate, at most twice a day per satellite, and is kept in flash. After errors the device waits longer and longer so that CelesTrak does not block the address. The display shows its age: yellow from 7 days, red from 21 days.</p>
+  <h3>Design</h3>
+  <p>Orbit maths and drawing code know nothing about Wi-Fi or Arduino. The same code runs on the board, in the tests on a PC and as WebAssembly in the demo. On the board one core calculates and the other draws, so the display never stalls.</p>
+ </div>
+</section></div>
+
+<div class="grp"><h2 id="trouble" class="coll" role="button" tabindex="0" aria-expanded="true"><span data-l="de">Fehlersuche</span><span data-l="en">Troubleshooting</span></h2>
+<section class="doc">
+ <div data-l="de">
+  <div class="tw"><table>
+   <tr><th>Problem</th><th>Abhilfe</th></tr>
+   <tr><td>Bei der Installation erscheint kein Anschluss</td><td>Datenkabel statt Ladekabel verwenden. <kbd>BOOT</kbd> gedrückt halten, <kbd>RST</kbd> kurz drücken, <kbd>BOOT</kbd> loslassen und erneut versuchen.</td></tr>
+   <tr><td>Display bleibt nach der Installation dunkel</td><td>Board ab- und wieder anstecken. Hilft das nicht, die Helligkeit auf der Webseite prüfen.</td></tr>
+   <tr><td>Auf dem Display steht „BEISPIEL“</td><td>Es sind noch keine frischen Bahndaten geladen. Dafür braucht das Gerät WLAN mit Internet. Den Grund zeigt das Protokoll auf der Webseite.</td></tr>
+   <tr><td><code>satellite-tracker.local</code> geht nicht</td><td>Nicht jedes Netz unterstützt solche Namen. <kbd>BOOT</kbd> lang drücken, dann zeigt das Display die IP-Adresse.</td></tr>
+   <tr><td>Kein WLAN mehr, etwa nach einem neuen Router</td><td>Nach kurzer Zeit öffnet sich das Setup-WLAN von selbst, sonst <kbd>BOOT</kbd> lang drücken.</td></tr>
+   <tr><td>Falsche Zeiten oder Überflüge</td><td>Standort und Zeitzone prüfen, danach das Alter der Bahndaten.</td></tr>
+   <tr><td>„Kein Überflug in 3 Tagen“</td><td>Mindesthöhe verringern oder „Nur sichtbare Überflüge“ ausschalten. Hubble ist im Norden nie zu sehen.</td></tr>
+  </table></div>
+ </div>
+ <div data-l="en">
+  <div class="tw"><table>
+   <tr><th>Problem</th><th>Remedy</th></tr>
+   <tr><td>No port shows up during installation</td><td>Use a data cable, not a charging cable. Hold <kbd>BOOT</kbd>, press <kbd>RST</kbd> briefly, release <kbd>BOOT</kbd> and try again.</td></tr>
+   <tr><td>Display stays dark after installation</td><td>Unplug the board and plug it back in. If that does not help, check the brightness on the web page.</td></tr>
+   <tr><td>The display says “SAMPLE”</td><td>No fresh orbit data has been loaded yet. The device needs Wi-Fi with internet access for that. The log on the web page shows the reason.</td></tr>
+   <tr><td><code>satellite-tracker.local</code> does not work</td><td>Not every network supports such names. Hold <kbd>BOOT</kbd> and the display shows the IP address.</td></tr>
+   <tr><td>Wi-Fi lost, for example after changing the router</td><td>The setup Wi-Fi opens by itself after a short while, otherwise hold <kbd>BOOT</kbd>.</td></tr>
+   <tr><td>Wrong times or passes</td><td>Check location and time zone, then the age of the orbit data.</td></tr>
+   <tr><td>“No pass within 3 days”</td><td>Lower the minimum elevation or turn off “Visible passes only”. Hubble can never be seen in the north.</td></tr>
+  </table></div>
+ </div>
+</section></div>
+
+<div class="grp"><h2 id="origin" class="coll" role="button" tabindex="0" aria-expanded="true"><span data-l="de">Herkunft und Lizenzen</span><span data-l="en">Origins and licences</span></h2>
+<section class="doc">
+ <div data-l="de">
+  <p>Der eigene Code steht unter der <a href="https://github.com/H0LZH0LZ/esp32-satellite-tracker/blob/main/LICENSE" target="_blank" rel="noopener">MIT-Lizenz</a>.</p>
+  <div class="tw"><table>
+   <tr><th>Was</th><th>Quelle</th><th>Lizenz</th></tr>
+   <tr><td>SGP4-Rechenkern</td><td><a href="https://github.com/Hopperpop/Sgp4-Library" target="_blank" rel="noopener">Sgp4-Library</a> von Hopperpop nach David Vallado, mit zwei Korrekturen</td><td>MIT</td></tr>
+   <tr><td>WLAN, Weboberfläche, Tasten, diese Seite</td><td><a href="https://github.com/H0LZH0LZ/esp32-DigitalRain-Matrix" target="_blank" rel="noopener">esp32-DigitalRain-Matrix</a>, <a href="https://github.com/H0LZH0LZ/esp32-mini-cpu" target="_blank" rel="noopener">esp32-mini-cpu</a></td><td>MIT</td></tr>
+   <tr><td>Displaytreiber</td><td><a href="https://github.com/lovyan03/LovyanGFX" target="_blank" rel="noopener">LovyanGFX</a></td><td>MIT / BSD</td></tr>
+   <tr><td>Bahndaten</td><td><a href="https://celestrak.org" target="_blank" rel="noopener">CelesTrak</a></td><td>–</td></tr>
+   <tr><td>Ortssuche</td><td><a href="https://open-meteo.com" target="_blank" rel="noopener">Open-Meteo</a>, Daten von <a href="https://www.geonames.org" target="_blank" rel="noopener">GeoNames</a></td><td>CC BY 4.0</td></tr>
+   <tr><td>Schriften</td><td><a href="https://github.com/polarsys/b612" target="_blank" rel="noopener">B612</a> (Display), <a href="https://github.com/impallari/Raleway" target="_blank" rel="noopener">Raleway</a> (Webseiten)</td><td>SIL OFL 1.1</td></tr>
+   <tr><td>Installation im Browser</td><td><a href="https://github.com/esphome/esp-web-tools" target="_blank" rel="noopener">ESP Web Tools</a> mit deutschen Texten</td><td>Apache 2.0</td></tr>
+   <tr><td>Prüfdaten</td><td><a href="https://github.com/brandon-rhodes/python-sgp4" target="_blank" rel="noopener">python-sgp4</a>, <a href="https://rhodesmill.org/skyfield/" target="_blank" rel="noopener">Skyfield</a></td><td>MIT</td></tr>
+  </table></div>
+  <p>Nur als Vorbild, ohne Code oder Bilder zu übernehmen: das Aussehen des <a href="https://github.com/H0LZH0LZ/esp32-air-traffic-monitor" target="_blank" rel="noopener">Air Traffic Monitor</a> und die Ansichten des <a href="https://github.com/HB9IIU/ESP32_S3_INTEGRATED_DISPLAY_SAT_TRACKER" target="_blank" rel="noopener">Satellite Tracker</a> von HB9IIU.</p>
+ </div>
+ <div data-l="en">
+  <p>The project's own code is under the <a href="https://github.com/H0LZH0LZ/esp32-satellite-tracker/blob/main/LICENSE" target="_blank" rel="noopener">MIT licence</a>.</p>
+  <div class="tw"><table>
+   <tr><th>What</th><th>Source</th><th>Licence</th></tr>
+   <tr><td>SGP4 core</td><td><a href="https://github.com/Hopperpop/Sgp4-Library" target="_blank" rel="noopener">Sgp4-Library</a> by Hopperpop after David Vallado, with two fixes</td><td>MIT</td></tr>
+   <tr><td>Wi-Fi, web interface, buttons, this page</td><td><a href="https://github.com/H0LZH0LZ/esp32-DigitalRain-Matrix" target="_blank" rel="noopener">esp32-DigitalRain-Matrix</a>, <a href="https://github.com/H0LZH0LZ/esp32-mini-cpu" target="_blank" rel="noopener">esp32-mini-cpu</a></td><td>MIT</td></tr>
+   <tr><td>Display driver</td><td><a href="https://github.com/lovyan03/LovyanGFX" target="_blank" rel="noopener">LovyanGFX</a></td><td>MIT / BSD</td></tr>
+   <tr><td>Orbit data</td><td><a href="https://celestrak.org" target="_blank" rel="noopener">CelesTrak</a></td><td>–</td></tr>
+   <tr><td>Place search</td><td><a href="https://open-meteo.com" target="_blank" rel="noopener">Open-Meteo</a>, data from <a href="https://www.geonames.org" target="_blank" rel="noopener">GeoNames</a></td><td>CC BY 4.0</td></tr>
+   <tr><td>Fonts</td><td><a href="https://github.com/polarsys/b612" target="_blank" rel="noopener">B612</a> (display), <a href="https://github.com/impallari/Raleway" target="_blank" rel="noopener">Raleway</a> (web pages)</td><td>SIL OFL 1.1</td></tr>
+   <tr><td>Browser installation</td><td><a href="https://github.com/esphome/esp-web-tools" target="_blank" rel="noopener">ESP Web Tools</a> with German texts added</td><td>Apache 2.0</td></tr>
+   <tr><td>Test data</td><td><a href="https://github.com/brandon-rhodes/python-sgp4" target="_blank" rel="noopener">python-sgp4</a>, <a href="https://rhodesmill.org/skyfield/" target="_blank" rel="noopener">Skyfield</a></td><td>MIT</td></tr>
+  </table></div>
+  <p>As models only, without using any code or images: the look of the <a href="https://github.com/H0LZH0LZ/esp32-air-traffic-monitor" target="_blank" rel="noopener">Air Traffic Monitor</a> and the views of the <a href="https://github.com/HB9IIU/ESP32_S3_INTEGRATED_DISPLAY_SAT_TRACKER" target="_blank" rel="noopener">Satellite Tracker</a> by HB9IIU.</p>
+ </div>
+</section></div>
+
+</main>
+<footer class="copy">© Christian Holz</footer>
+
+<script>
+const $=id=>document.getElementById(id),root=document.documentElement;
+// Seitenmenü: auf dem Handy eine Schublade (.open), auf breiten Bildschirmen fest links –
+// dort klappt ☰ es ein und aus (html.navoff, gemerkt in localStorage)
+const wideNav=matchMedia('(min-width:1100px)');
+function syncNav(){const w=wideNav.matches,on=w?!root.classList.contains('navoff'):$('nav').classList.contains('open');
+ $('menuBtn').setAttribute('aria-expanded',on);$('nav').setAttribute('aria-hidden',!on);$('menuBtn').textContent=!w&&on?'✕':'☰'}
+function menu(o){$('nav').classList.toggle('open',o);$('shade').classList.toggle('open',o);syncNav()}
+wideNav.addEventListener('change',syncNav);syncNav();
+$('menuBtn').onclick=()=>{if(wideNav.matches){const off=root.classList.toggle('navoff');try{localStorage.setItem(KEY+'navoff',off?'1':'0')}catch(x){}syncNav()}
+ else menu(!$('nav').classList.contains('open'))};
+$('shade').onclick=()=>menu(false);
+document.addEventListener('keydown',e=>{if(e.key==='Escape')menu(false)});
+// Abschnitte auf-/zuklappen (Überschrift antippen); Sprünge klappen das Ziel auf
+const grps=()=>[...document.querySelectorAll('.grp')].filter(g=>g.firstElementChild.classList.contains('coll'));
+function openSec(g,o){g.classList.toggle('closed',!o);g.firstElementChild.setAttribute('aria-expanded',String(o));allLabel()}
+function allLabel(){const b=$('allBtn'),open=grps().every(g=>!g.classList.contains('closed'));b.dataset.open=open?'1':'';
+ b.innerHTML=(open?'<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 12.5 8 8l4.5 4.5M3.5 7.5 8 3l4.5 4.5"/></svg><span class="tx"><span data-l="de">Alle einklappen</span><span data-l="en">Collapse all</span></span>'
+  :'<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3.5 8 8l4.5-4.5M3.5 8.5 8 13l4.5-4.5"/></svg><span class="tx"><span data-l="de">Alle aufklappen</span><span data-l="en">Expand all</span></span>');
+ b.title=root.lang==='en'?(open?'Collapse all':'Expand all'):(open?'Alle einklappen':'Alle aufklappen')}
+$('allBtn').onclick=e=>{e.stopPropagation();const o=!$('allBtn').dataset.open;grps().forEach(g=>openSec(g,o));spy()};
+document.querySelectorAll('h2.coll').forEach(h=>{h.onclick=()=>{openSec(h.parentNode,h.parentNode.classList.contains('closed'));spy()};
+ h.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();h.onclick()}}});
+document.querySelectorAll('a[href^="#"]').forEach(a=>a.addEventListener('click',()=>{const t=document.querySelector(a.getAttribute('href'));
+ if(t&&t.classList.contains('coll'))openSec(t.parentNode,true)}));
+{const t=location.hash&&document.querySelector(location.hash);if(t&&t.classList.contains('coll'))openSec(t.parentNode,true)}
+allLabel();
+// Menü: aktuellen Abschnitt markieren, Fortschrittsbalken oben
+const navA=[...document.querySelectorAll('#nav a[href^="#"]')],navT=navA.map(a=>document.querySelector(a.getAttribute('href')));
+let jumped=-1,jumpAt=0;
+navA.forEach((a,i)=>a.addEventListener('click',()=>{menu(false);jumped=i;jumpAt=Date.now();setTimeout(spy,50)}));
+function spy(){const lim=document.querySelector('h1').getBoundingClientRect().bottom+100;let k=0;navT.forEach((t,i)=>{if(t&&t.getBoundingClientRect().top<=lim)k=i});
+ const se=document.scrollingElement;if(se.scrollTop+se.clientHeight>=se.scrollHeight-2)k=navT.length-1;
+ if(jumped>=0&&Date.now()-jumpAt<800)k=jumped;
+ navA.forEach((a,i)=>a.classList.toggle('cur',i===k));
+ const max=se.scrollHeight-se.clientHeight;$('prog').style.transform='scaleX('+(max>0?Math.min(1,se.scrollTop/max):0)+')'}
+addEventListener('scroll',spy,{passive:true});addEventListener('resize',spy);spy();
+document.addEventListener('click',()=>setTimeout(spy,350));
+// Sprache und Darstellung (im Browser gemerkt)
+const THEME={de:['Automatisch','Hell','Dunkel'],en:['Automatic','Light','Dark']};
+function themeLabels(){[...$('sTheme').options].forEach((o,i)=>o.textContent=THEME[root.lang==='en'?'en':'de'][i])}
+$('sLang').value=root.lang;themeLabels();
+$('sLang').onchange=e=>{root.lang=e.target.value;themeLabels();allLabel();try{localStorage.setItem(KEY+'lang',root.lang)}catch(x){}};
+$('sTheme').value=root.dataset.theme||'auto';   // ohne gespeicherte Wahl: dunkel (siehe Kopf)
+$('sTheme').onchange=e=>{const m=e.target.value;if(m==='auto'){delete root.dataset.theme;root.style.colorScheme=''}else{root.dataset.theme=m;root.style.colorScheme=m}
+ try{localStorage.setItem(KEY+'theme',m)}catch(x){}};
+// Firmware-Stand aus dem Manifest
+fetch('manifest.json').then(r=>r.json()).then(m=>document.querySelectorAll('.fwver').forEach(s=>s.textContent=m.version)).catch(()=>{});
+</script>
+</body>
+</html>

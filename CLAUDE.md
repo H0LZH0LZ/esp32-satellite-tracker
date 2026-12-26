@@ -5,13 +5,17 @@ Satelliten-Tracker für das LILYGO T-Display-S3: Himmelsradar und Countdown bis 
 Der Auftrag mit Ansichten, Datenquelle und Reihenfolge steht in [`STARTAUFTRAG.md`](STARTAUFTRAG.md).
 Vor der Arbeit lesen und diesen Stand nach jedem Schritt aktualisieren.
 
-## Stand (2026-12-26): Schritt 1 bis 5 fertig
+## Stand (2026-12-26): Schritt 1 bis 6 fertig, wartet auf den Test am Board
 
 - **Fertig:** Bahnrechnung (gegen Vallado und Skyfield geprüft), Himmelsradar, Überflug-Countdown, sechs Satelliten mit Auto-Modus,
-  Bahndaten laden und speichern, WLAN-Einrichtung, Webseite des Geräts mit allen Einstellungen, Demo aus derselben Seite.
+  Bahndaten laden und speichern, WLAN-Einrichtung, Webseite des Geräts mit allen Einstellungen, Demo aus derselben Seite,
+  Projektseite mit Installation im Browser, GitHub Actions.
 - **Ungeprüft:** Firmware baut, ist aber **noch nicht am Board getestet**. Das betrifft vor allem WLAN, Webserver, Live-Bild,
   Abruf von CelesTrak, Speicherbedarf und Bildrate. Getestet sind am PC der Code ohne Arduino und die Seite in Chromium.
-- **Offen:** Schritt 6 (Projektseite, Installation im Browser, Actions), 7 (Weltkarte, Liste).
+- **Veröffentlichung:** erst nach dem Zusammenführen mit `main` und wenn unter Settings → Pages „GitHub Actions“ gewählt ist.
+  Der Workflow ist auf GitHub noch nie gelaufen, seine Schritte sind lokal in einem frischen Klon geprüft.
+- **Nach dem Test am Board:** Hinweis „noch nicht getestet“ in `web/site.html` und beiden READMEs entfernen, Version auf 1.0.0.
+- **Offen:** Schritt 7 (Weltkarte, Liste), falls gewünscht.
 
 | Datei | Inhalt |
 |---|---|
@@ -26,7 +30,9 @@ Vor der Arbeit lesen und diesen Stand nach jedem Schritt aktualisieren.
 | `web/index.html` | Webseite des Geräts; daraus erzeugt `tools/build_pages.py` `sat_tracker/webpage.h` (mit einchecken) und die Demo |
 | `sat_tracker/sgp4/` | fremder Rechenkern mit zwei Korrekturen, siehe `HERKUNFT.md` dort |
 | `emu/`, `web/demo.js`, `web/demo.html` | simuliertes Gerät für die Demo `build/demo/index.html` |
-| `tests/run.sh`, `tests/test_demo.js` | Prüfungen am PC und in Chromium |
+| `web/site.html`, `web/manifest.json`, `web/ewt/` | Projektseite und Installer; `tools/build_site.py` stellt alles in `site/` zusammen |
+| `.github/workflows/build.yml` | prüft, baut und veröffentlicht |
+| `tests/run.sh`, `tests/test_demo.js`, `tests/test_site.js` | Prüfungen am PC und in Chromium |
 
 Erkenntnisse:
 - **CelesTrak:** neue Daten höchstens alle 2 Stunden, tatsächlich 2- bis 3-mal am Tag. Zweite Abfrage derselben Daten gibt 403.

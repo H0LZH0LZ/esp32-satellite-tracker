@@ -5,11 +5,12 @@
 Satellite tracker for the **LILYGO T-Display-S3**: it shows where the ISS and other satellites
 are in the sky right now and when the next pass is due. The device calculates the orbit itself.
 
-![ISS pass in time lapse](docs/img/ueberflug.gif)
+**[Project page with browser installation](https://h0lzh0lz.github.io/esp32-satellite-tracker/?lang=en)** · **[Demo without a board](https://h0lzh0lz.github.io/esp32-satellite-tracker/demo/?lang=en)**
 
-> **Status:** preview. Sky radar and countdown run on labelled **sample data** from late December 2026.
-> Wi-Fi setup, web interface and downloading fresh orbit data are built in. Project page and browser installation will follow.
-> The firmware builds but has not been tested on the board yet.
+![ISS pass in time lapse](docs/img/ueberflug-en.gif)
+
+> **Status:** preview, the firmware has not been tested on the board yet. Until the device has loaded its own orbit data
+> it uses labelled **sample data** from late December 2026.
 > The plan is in the [project brief](STARTAUFTRAG.md) (German).
 
 | Sky radar | Next pass |
@@ -43,7 +44,7 @@ The display shows the age of the data: yellow from 7 days, red from 21 days.
 
 ## Setup
 
-1. Flash the firmware. On first start the device opens the Wi-Fi **Satelliten-Tracker** and shows it on the display.
+1. Install the firmware from the [project page](https://h0lzh0lz.github.io/esp32-satellite-tracker/?lang=en#install) (Chrome or Edge on a PC). On first start the device opens the Wi-Fi **Satelliten-Tracker** and shows it on the display.
 2. Join it with your phone. The settings page usually opens by itself, otherwise go to `http://192.168.4.1`.
 3. Pick and save your own network under **Wi-Fi**. Up to 8 networks are possible, the device picks the strongest.
 4. Back in your home network open `http://satellite-tracker.local` and set the **location**. Until then it is Berlin.
@@ -69,13 +70,17 @@ The page has no password: anyone in your home network can change the settings. I
 ## Build and test
 
 ```
-pip install platformio==6.2.0 ziglang==0.17.1 pillow tzdata
+pip install -r requirements.txt
 pio run -t upload               # firmware to the board
 bash tests/run.sh               # check orbit maths and views
 python3 tools/build_pages.py    # after changes in web/: device page and demo (build/demo/index.html)
 node tests/test_demo.js         # check the demo in Chromium (Playwright)
+python3 tools/build_site.py     # project page with installer: site/
+node tests/test_site.js         # check project page and firmware files
 python3 tools/make_preview.py   # images on this page
 ```
+
+GitHub Actions tests and builds everything on each push to `main` and publishes the project page.
 
 ## Accuracy
 
@@ -95,12 +100,13 @@ Own code: [MIT](LICENSE).
 | What | Source | Licence |
 |---|---|---|
 | SGP4 core | [Sgp4-Library](https://github.com/Hopperpop/Sgp4-Library) by Hopperpop after David Vallado, [with two fixes](sat_tracker/sgp4/HERKUNFT.md) (German) | MIT |
-| Wi-Fi, structure and design of the web page, buttons, display configuration | [esp32-DigitalRain-Matrix](https://github.com/H0LZH0LZ/esp32-DigitalRain-Matrix), [esp32-mini-cpu](https://github.com/H0LZH0LZ/esp32-mini-cpu) | MIT |
+| Wi-Fi, structure and design of the web pages, buttons, display configuration | [esp32-DigitalRain-Matrix](https://github.com/H0LZH0LZ/esp32-DigitalRain-Matrix), [esp32-mini-cpu](https://github.com/H0LZH0LZ/esp32-mini-cpu) | MIT |
 | Display driver | [LovyanGFX](https://github.com/lovyan03/LovyanGFX) | MIT / BSD |
 | Orbit data | [CelesTrak](https://celestrak.org) | – |
 | Place search | [Open-Meteo](https://open-meteo.com), data from [GeoNames](https://www.geonames.org) | CC BY 4.0 |
 | Web page font | [Raleway](https://github.com/impallari/Raleway) | [SIL OFL 1.1](web/font-OFL.txt) |
 | Display font | [B612](https://github.com/polarsys/b612) | [SIL OFL 1.1](sat_tracker/LICENSE.B612) |
+| Browser installation | [ESP Web Tools](https://github.com/esphome/esp-web-tools) with German texts added | [Apache 2.0](web/ewt/LICENSE) |
 | Test data | Vallado's SGP4 test cases from [python-sgp4](https://github.com/brandon-rhodes/python-sgp4), reference values from [Skyfield](https://rhodesmill.org/skyfield/) | MIT |
 | Appearance | [esp32-air-traffic-monitor](https://github.com/H0LZH0LZ/esp32-air-traffic-monitor), as a model only, no code used | – |
 | Idea for the views | [Satellite Tracker](https://github.com/HB9IIU/ESP32_S3_INTEGRATED_DISPLAY_SAT_TRACKER) by HB9IIU, no code or images used | – |

@@ -1,0 +1,81 @@
+# Prüft alles, baut Firmware, Demo und Projektseite und veröffentlicht sie bei jedem Push auf main auf GitHub Pages.
+# Bei Pull Requests wird nur geprüft und gebaut.
+#
+# Einmalig nötig: Repo-Einstellungen -> Pages -> Source: "GitHub Actions".
+# Danach ist die Seite unter https://h0lzh0lz.github.io/esp32-satellite-tracker/ erreichbar.
+name: Bauen und veröffentlichen
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: PlatformIO-Pakete aus dem Cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.platformio
+          key: pio-${{ hashFiles('platformio.ini', 'requirements.txt') }}
+
+      - name: Werkzeuge installieren
+        run: |
+          pip install -r requirements.txt
+          npm install --no-save --no-package-lock playwright@1.63.0
+          npx playwright install --with-deps chromium
+
+      - name: Bahnrechnung, Ansichten und Schnittstelle prüfen
+        run: bash tests/run.sh
+
+      - name: Firmware bauen
+        run: pio run
+
+      - name: Demo und Projektseite bauen
+        run: |
+          python3 tools/build_pages.py
+          python3 tools/build_site.py
+
+      - name: Webseiten in Chromium prüfen
+        run: |
+          node tests/test_demo.js
+          node tests/test_site.js
+
+      - uses: actions/upload-pages-artifact@v3
+        if: github.ref == 'refs/heads/main'
+        with:
+          path: site
+
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

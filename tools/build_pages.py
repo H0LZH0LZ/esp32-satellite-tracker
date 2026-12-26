@@ -4,7 +4,7 @@
   sat_tracker/webpage.h     Webseite des Geräts (gzip) und Schrift, gehört ins Repository
   build/demo/index.html     dieselbe Seite als Demo mit simuliertem Gerät, eine einzige Datei
 
-    pip install ziglang==0.17.1 tzdata
+    pip install -r requirements.txt
     python3 tools/build_pages.py            beides
     python3 tools/build_pages.py --device   nur die Seite des Geräts, ohne WebAssembly
     python3 tools/build_pages.py --check    prüft nur, ob webpage.h zu web/ passt
@@ -87,7 +87,9 @@ def main():
     html, header, size = device(page)
     target = ROOT / "sat_tracker/webpage.h"
     if "--check" in sys.argv:
-        if target.read_text(encoding="utf-8") != header:
+        # Entpackt vergleichen: Je nach zlib-Version sieht dasselbe gepackt anders aus
+        nums = re.search(r"PAGE_GZ\[\] PROGMEM = \{\n(.*?)\n\}", target.read_text(encoding="utf-8"), re.S)[1]
+        if gzip.decompress(bytes(map(int, nums.replace("\n", "").split(",")))) != html.encode():
             sys.exit("sat_tracker/webpage.h ist veraltet: python3 tools/build_pages.py")
         return
     if not target.exists() or target.read_text(encoding="utf-8") != header:

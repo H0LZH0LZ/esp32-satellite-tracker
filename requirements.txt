@@ -1,0 +1,5 @@
+# Werkzeuge zum Bauen und Prüfen, feste Versionen
+platformio==6.2.0
+ziglang==0.17.1
+tzdata==2026.6
+pillow==13.0.0
