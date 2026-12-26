@@ -43,16 +43,30 @@ are in the sky right now and when the next pass is due. The device calculates th
 | KEY | next view | auto mode on and off, 2 seconds: red light |
 | BOOT | next satellite | Wi-Fi info, opens the setup Wi-Fi for 5 minutes |
 
-### Web page of the device
+### Settings in the browser
 
-- Live picture of the display with the buttons BOOT and KEY
-- Select, add and remove satellites, with next pass and age of the orbit data
-- Location by place search ([Open-Meteo](https://open-meteo.com), asked by the browser) or coordinates, time zone
-- Minimum elevation, visible passes only, warning time
-- Dark, light or automatic colours, red light for outdoors, brightness, km or miles, rotated picture
-- Wi-Fi, status, log, reset
+In your home network at `http://satellite-tracker.local`, in the setup Wi-Fi at `http://192.168.4.1`. Without a board you can try everything in the [demo](https://h0lzh0lz.github.io/esp32-satellite-tracker/demo/?lang=en).
 
-The page has no password: anyone in your home network can change the settings. It never shows Wi-Fi passwords.
+| Setting | Meaning | Default |
+|---|---|---|
+| Satellites | up to twelve, each on or off, more by catalogue number (NORAD) | six, see [Satellites](#satellites) |
+| Auto mode | always shows the satellite passing over or coming next | off |
+| Location | place search or latitude, longitude and elevation in metres | Berlin |
+| Time zone | daylight saving time changes by itself | Europe/Berlin |
+| Minimum elevation above the horizon | 0 to 80°; lower passes are skipped | 10° |
+| Visible passes only | shows only what the naked eye can see | off |
+| Blink beforehand | 0 to 30 minutes before a visible pass | 5 minutes |
+| Colours | dark, light or automatic (light while the sun is up) | dark |
+| Red light for outdoors | protects eyes that have adapted to the dark | off |
+| Brightness | 5 to 100 % | 80 % |
+| Units | kilometres or miles | kilometres |
+| Rotate the picture by 180° | for the USB socket on the other side | off |
+
+Settings take effect at once and are saved. The Wi-Fi is kept even when you reset.
+
+**Wi-Fi:** up to 8 networks can be saved, the board picks the strongest. The ESP32 only supports 2.4 GHz. You can set a password for the setup Wi-Fi (8 to 63 characters). Forgotten? Long-press `BOOT`, the display shows it.
+
+**Security:** the page has no password of its own: anyone on the same Wi-Fi can change the settings. It never shows saved Wi-Fi passwords.
 
 ## Satellites
 
@@ -84,6 +98,44 @@ The display shows the age of the data: yellow from 7 days, red from 21 days.
 
 This is the calculation error. Ageing orbit data adds to it, for the ISS several seconds after only a few days.
 
+## Hardware
+
+You only need the [LILYGO T-Display-S3](https://github.com/Xinyuan-LilyGO/T-Display-S3) and a USB-C data cable, no wiring. The AMOLED, Pro and Long versions are **not suitable**, they have different displays. The touch version should work, but the touch screen is not used.
+
+| | |
+|---|---|
+| Chip | ESP32-S3R8, 16 MB flash, 8 MB PSRAM |
+| Display | 1.9″ LCD, ST7789, 320 × 170 pixels, 8-bit parallel bus |
+| Data D0 to D7 | GPIO 39, 40, 41, 42, 45, 46, 47, 48 |
+| WR / RD / DC / CS / RST | GPIO 8 / 9 / 7 / 6 / 5 |
+| Backlight / display power | GPIO 38 / 15 |
+| Buttons BOOT / KEY | GPIO 0 / 14 |
+
+## How it works
+
+The device calculates the orbits itself using the **SGP4** model. Only time and orbit data come from the internet.
+
+### When is a pass visible?
+
+When the satellite is bright enough, in sunlight and at least 10° high while the sun is at least 6° below your horizon.
+
+### One code for everything
+
+Orbit maths and drawing code know nothing about Wi-Fi or Arduino. The same code runs on the board, in the tests on a PC and as WebAssembly in the demo. On the board one core calculates and the other draws, so the display never stalls.
+
+## Troubleshooting
+
+| Problem | Remedy |
+|---|---|
+| No port shows up during installation | Use a data cable, not a charging cable. Hold `BOOT`, press `RST` briefly, release `BOOT` and try again. |
+| Display stays dark after installation | Unplug the board and plug it back in. If that does not help, check the brightness on the web page. |
+| The display says “SAMPLE” | No fresh orbit data has been loaded yet. The device needs Wi-Fi with internet access for that. The log on the web page shows the reason. |
+| `satellite-tracker.local` does not work | Not every network supports such names. Hold `BOOT` and the display shows the IP address. |
+| Wi-Fi lost, for example after changing the router | The setup Wi-Fi opens by itself after a short while, otherwise hold `BOOT`. |
+| Wrong times or passes | Check location and time zone, then the age of the orbit data. |
+| “No pass within 3 days” | Lower the minimum elevation or turn off “Visible passes only”. Hubble can never be seen in the north. |
+| Your home network is not in the list | The ESP32 only supports 2.4 GHz. Check on the router whether this band is switched on. |
+
 ## Building it yourself
 
 ```
@@ -98,6 +150,19 @@ python3 tools/make_preview.py   # images on this page
 ```
 
 GitHub Actions tests and builds everything on each push to `main` and publishes the project page.
+
+### Structure
+
+| Path | Content |
+|---|---|
+| `sat_tracker/` | firmware: `orbit` and `sgp4/` orbit maths, `planner` passes, `view`, `gfx`, `worldmap.h` display, `gp` and `fetch` orbit data, `fleet` satellite list, `net` Wi-Fi, `web` and `api` interface, `store` storage, `board.h` pins |
+| `web/` | device page, demo, project page, ESP Web Tools |
+| `emu/` | calculation and display as WebAssembly for the demo |
+| `tests/`, `tools/` | comparison with Vallado and Skyfield, building pages, map, fonts and pictures |
+
+### Version
+
+The last digit counts by itself: every commit that changes code or web pages raises it by one, pure text and documentation changes do not. For a bigger step, set the base version `FIRMWARE_VERSION` in `sat_tracker/config.h` by hand, for example to `1.3.0`. `python3 tools/version.py` shows the current number.
 
 ## Origin and licenses
 

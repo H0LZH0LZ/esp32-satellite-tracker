@@ -43,16 +43,30 @@ gerade am Himmel stehen und wann der nächste Überflug kommt. Die Bahn berechne
 | KEY | nächste Ansicht | Auto-Modus ein und aus, 2 Sekunden: Rotlicht |
 | BOOT | nächster Satellit | WLAN-Info, öffnet das Setup-WLAN für 5 Minuten |
 
-### Webseite des Geräts
+### Einstellungen im Browser
 
-- Live-Bild des Displays mit den Tasten BOOT und KEY
-- Satelliten wählen, hinzufügen und entfernen, mit nächstem Überflug und Alter der Bahndaten
-- Standort über Ortssuche ([Open-Meteo](https://open-meteo.com), fragt der Browser) oder Koordinaten, Zeitzone
-- Mindesthöhe, nur sichtbare Überflüge, Vorwarnzeit
-- Farben dunkel, hell oder automatisch, Rotlicht für draußen, Helligkeit, km oder Meilen, Bild drehen
-- WLAN, Status, Protokoll, Zurücksetzen
+Im Heimnetz unter `http://satellite-tracker.local`, im Setup-WLAN unter `http://192.168.4.1`. Ohne Board kannst du alles in der [Demo](https://h0lzh0lz.github.io/esp32-satellite-tracker/demo/?lang=de) ausprobieren.
 
-Die Seite hat kein Passwort: Jeder im Heimnetz kann die Einstellungen ändern. WLAN-Passwörter zeigt sie nie an.
+| Einstellung | Bedeutung | Standard |
+|---|---|---|
+| Satelliten | bis zu zwölf, einzeln an oder aus, weitere über die Katalognummer (NORAD) | sechs, siehe [Satelliten](#satelliten) |
+| Auto-Modus | zeigt immer den Satelliten, der überfliegt oder als Nächstes kommt | aus |
+| Standort | Ortssuche oder Breite, Länge und Höhe in Metern | Berlin |
+| Zeitzone | Sommerzeit stellt sich von selbst um | Europe/Berlin |
+| Mindesthöhe über dem Horizont | 0 bis 80°; flachere Überflüge werden ausgelassen | 10° |
+| Nur sichtbare Überflüge | zeigt nur, was man mit bloßem Auge sehen kann | aus |
+| Vorher blinken | 0 bis 30 Minuten vor einem sichtbaren Überflug | 5 Minuten |
+| Farben | dunkel, hell oder automatisch (hell, solange die Sonne scheint) | dunkel |
+| Rotlicht für draußen | schont die an die Dunkelheit gewöhnten Augen | aus |
+| Helligkeit | 5 bis 100 % | 80 % |
+| Einheiten | Kilometer oder Meilen | Kilometer |
+| Bild um 180° drehen | für die USB-Buchse auf der anderen Seite | aus |
+
+Einstellungen wirken sofort und werden gespeichert. Das WLAN bleibt auch beim Zurücksetzen erhalten.
+
+**WLAN:** Bis zu 8 Netze lassen sich speichern, das Board nimmt das stärkste. Der ESP32 kann nur 2,4 GHz. Für das Setup-WLAN kannst du ein Passwort festlegen (8 bis 63 Zeichen). Vergessen? `BOOT` lang drücken, das Display zeigt es an.
+
+**Sicherheit:** Die Seite hat kein eigenes Passwort: Wer im selben WLAN ist, kann die Einstellungen ändern. Gespeicherte WLAN-Passwörter zeigt sie nie an.
 
 ## Satelliten
 
@@ -84,6 +98,44 @@ Das Alter der Daten steht auf dem Display: ab 7 Tagen gelb, ab 21 Tagen rot.
 
 Das ist der Rechenfehler. Dazu kommt die Alterung der Bahndaten, bei der ISS schon nach wenigen Tagen mehrere Sekunden.
 
+## Hardware
+
+Gebraucht wird nur das [LILYGO T-Display-S3](https://github.com/Xinyuan-LilyGO/T-Display-S3) und ein USB-C-Datenkabel, zu verdrahten ist nichts. **Nicht geeignet** sind die Versionen AMOLED, Pro und Long, sie haben andere Displays. Die Touch-Version sollte gehen, der Touchscreen wird aber nicht benutzt.
+
+| | |
+|---|---|
+| Chip | ESP32-S3R8, 16 MB Flash, 8 MB PSRAM |
+| Display | 1,9″-LCD, ST7789, 320 × 170 Pixel, 8-Bit-Parallelbus |
+| Daten D0 bis D7 | GPIO 39, 40, 41, 42, 45, 46, 47, 48 |
+| WR / RD / DC / CS / RST | GPIO 8 / 9 / 7 / 6 / 5 |
+| Hintergrundlicht / Display-Strom | GPIO 38 / 15 |
+| Tasten BOOT / KEY | GPIO 0 / 14 |
+
+## Technik
+
+Das Gerät berechnet die Bahnen selbst mit dem Modell **SGP4**. Aus dem Internet kommen nur Uhrzeit und Bahndaten.
+
+### Wann ist ein Überflug sichtbar?
+
+Wenn der Satellit hell genug ist, von der Sonne beschienen wird und mindestens 10° hoch steht, während die Sonne für dich mindestens 6° unter dem Horizont ist.
+
+### Ein Code für alles
+
+Bahnrechnung und Zeichencode kennen kein WLAN und kein Arduino. Derselbe Code läuft auf dem Board, in den Tests am PC und als WebAssembly in der Demo. Auf dem Board rechnet ein Kern, der andere zeichnet, damit die Anzeige nie stockt.
+
+## Fehlersuche
+
+| Problem | Abhilfe |
+|---|---|
+| Bei der Installation erscheint kein Anschluss | Datenkabel statt Ladekabel verwenden. `BOOT` gedrückt halten, `RST` kurz drücken, `BOOT` loslassen und erneut versuchen. |
+| Display bleibt nach der Installation dunkel | Board ab- und wieder anstecken. Hilft das nicht, die Helligkeit auf der Webseite prüfen. |
+| Auf dem Display steht „BEISPIEL“ | Es sind noch keine frischen Bahndaten geladen. Dafür braucht das Gerät WLAN mit Internet. Den Grund zeigt das Protokoll auf der Webseite. |
+| `satellite-tracker.local` geht nicht | Nicht jedes Netz unterstützt solche Namen. `BOOT` lang drücken, dann zeigt das Display die IP-Adresse. |
+| Kein WLAN mehr, etwa nach einem neuen Router | Nach kurzer Zeit öffnet sich das Setup-WLAN von selbst, sonst `BOOT` lang drücken. |
+| Falsche Zeiten oder Überflüge | Standort und Zeitzone prüfen, danach das Alter der Bahndaten. |
+| „Kein Überflug in 3 Tagen“ | Mindesthöhe verringern oder „Nur sichtbare Überflüge“ ausschalten. Hubble ist im Norden nie zu sehen. |
+| Das Heimnetz erscheint nicht in der Liste | Der ESP32 kann nur 2,4 GHz. Am Router prüfen, ob dieses Band eingeschaltet ist. |
+
 ## Selbst bauen
 
 ```
@@ -98,6 +150,19 @@ python3 tools/make_preview.py   # Bilder dieser Seite
 ```
 
 GitHub Actions prüft und baut alles bei jedem Push auf `main` und veröffentlicht die Projektseite.
+
+### Aufbau
+
+| Pfad | Inhalt |
+|---|---|
+| `sat_tracker/` | Firmware: `orbit` und `sgp4/` Bahnrechnung, `planner` Überflüge, `view`, `gfx`, `worldmap.h` Anzeige, `gp` und `fetch` Bahndaten, `fleet` Satellitenliste, `net` WLAN, `web` und `api` Schnittstelle, `store` Speicher, `board.h` Pins |
+| `web/` | Seite des Geräts, Demo, Projektseite, ESP Web Tools |
+| `emu/` | Rechnung und Anzeige als WebAssembly für die Demo |
+| `tests/`, `tools/` | Vergleich mit Vallado und Skyfield, Bau der Seiten, Karte, Schriften und Bilder |
+
+### Version
+
+Die letzte Stelle zählt von selbst: Jeder Commit mit einer Änderung an Code oder Webseite erhöht sie um eins, reine Text- und Doku-Änderungen nicht. Für einen größeren Schritt setzt man die Grundversion `FIRMWARE_VERSION` in `sat_tracker/config.h` von Hand, zum Beispiel auf `1.3.0`. `python3 tools/version.py` zeigt die aktuelle Nummer.
 
 ## Herkunft und Lizenzen
 

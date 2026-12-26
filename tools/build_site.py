@@ -8,10 +8,11 @@ Bootloader, Partitionen, boot_app0 und Firmware bleiben einzelne Dateien. So üb
 die gespeicherten Einstellungen nicht, sie liegen dazwischen im Bereich nvs (0x9000).
 """
 import os
-import re
 import shutil
 import subprocess
 from pathlib import Path
+
+from version import version as firmware_version
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "site"
@@ -25,7 +26,7 @@ def commit():
 
 
 def main():
-    version = re.search(r'FIRMWARE_VERSION "([^"]+)"', (ROOT / "sat_tracker/config.h").read_text(encoding="utf-8"))[1]
+    version = firmware_version()
     core = Path(os.environ.get("PLATFORMIO_CORE_DIR", Path.home() / ".platformio"))
     shutil.rmtree(OUT, ignore_errors=True)
     (OUT / "firmware").mkdir(parents=True)

@@ -43,6 +43,7 @@ h1 .ver{display:inline-block;margin-left:8px;padding:1px 8px;border-radius:var(-
 /* Abschnitte: fette Überschrift, Inhalt als Karte, aufklappbar */
 h2{display:flex;align-items:center;min-height:52px;margin:0;padding:0;font-size:18px;font-weight:700;scroll-margin-top:calc(env(safe-area-inset-top) + 64px)}
 h2 .num{margin-right:8px;color:var(--mute);font-weight:600}
+h2 .num~span{margin-right:auto}
 h2.coll{cursor:pointer;justify-content:space-between;user-select:none;-webkit-tap-highlight-color:transparent}
 h2.coll::after{content:"";width:8px;height:8px;margin:0 10px 4px 0;border:solid var(--acc);border-width:0 2px 2px 0;transition:transform .2s;transform:rotate(-135deg) translate(-2px,-2px)}
 .grp.closed>h2.coll::after{transform:rotate(45deg)}
@@ -320,6 +321,36 @@ footer.copy{text-align:center;font-size:12px;color:var(--mute);opacity:.7;paddin
   </ul>
   <p class="note">The page has no password: anyone in your home network can change the settings. It never shows Wi-Fi passwords.</p>
  </div>
+    <!-- einstellungen-tab -->
+    <h3><span data-l="de">Alle Einstellungen im Überblick</span><span data-l="en">All settings at a glance</span></h3>
+    <div class="tw" data-l="de"><table><thead><tr><th>Einstellung</th><th>Bedeutung</th><th>Standard</th></tr></thead><tbody>
+     <tr><td data-th="Einstellung">Satelliten</td><td data-th="Bedeutung">bis zu zwölf, einzeln an oder aus, weitere über die Katalognummer (NORAD)</td><td data-th="Standard">sechs</td></tr>
+     <tr><td data-th="Einstellung">Auto-Modus</td><td data-th="Bedeutung">zeigt immer den Satelliten, der überfliegt oder als Nächstes kommt</td><td data-th="Standard">aus</td></tr>
+     <tr><td data-th="Einstellung">Standort</td><td data-th="Bedeutung">Ortssuche oder Breite, Länge und Höhe in Metern</td><td data-th="Standard">Berlin</td></tr>
+     <tr><td data-th="Einstellung">Zeitzone</td><td data-th="Bedeutung">Sommerzeit stellt sich von selbst um</td><td data-th="Standard">Europe/Berlin</td></tr>
+     <tr><td data-th="Einstellung">Mindesthöhe über dem Horizont</td><td data-th="Bedeutung">0 bis 80°; flachere Überflüge werden ausgelassen</td><td data-th="Standard">10°</td></tr>
+     <tr><td data-th="Einstellung">Nur sichtbare Überflüge</td><td data-th="Bedeutung">zeigt nur, was man mit bloßem Auge sehen kann</td><td data-th="Standard">aus</td></tr>
+     <tr><td data-th="Einstellung">Vorher blinken</td><td data-th="Bedeutung">0 bis 30 Minuten vor einem sichtbaren Überflug</td><td data-th="Standard">5 Minuten</td></tr>
+     <tr><td data-th="Einstellung">Farben</td><td data-th="Bedeutung">dunkel, hell oder automatisch (hell, solange die Sonne scheint)</td><td data-th="Standard">dunkel</td></tr>
+     <tr><td data-th="Einstellung">Rotlicht für draußen</td><td data-th="Bedeutung">schont die an die Dunkelheit gewöhnten Augen</td><td data-th="Standard">aus</td></tr>
+     <tr><td data-th="Einstellung">Helligkeit</td><td data-th="Bedeutung">5 bis 100 %</td><td data-th="Standard">80 %</td></tr>
+     <tr><td data-th="Einstellung">Einheiten</td><td data-th="Bedeutung">Kilometer oder Meilen</td><td data-th="Standard">Kilometer</td></tr>
+     <tr><td data-th="Einstellung">Bild um 180° drehen</td><td data-th="Bedeutung">für die USB-Buchse auf der anderen Seite</td><td data-th="Standard">aus</td></tr>
+    </tbody></table></div>
+    <div class="tw" data-l="en"><table><thead><tr><th>Setting</th><th>Meaning</th><th>Default</th></tr></thead><tbody>
+     <tr><td data-th="Setting">Satellites</td><td data-th="Meaning">up to twelve, each on or off, more by catalogue number (NORAD)</td><td data-th="Default">six</td></tr>
+     <tr><td data-th="Setting">Auto mode</td><td data-th="Meaning">always shows the satellite passing over or coming next</td><td data-th="Default">off</td></tr>
+     <tr><td data-th="Setting">Location</td><td data-th="Meaning">place search or latitude, longitude and elevation in metres</td><td data-th="Default">Berlin</td></tr>
+     <tr><td data-th="Setting">Time zone</td><td data-th="Meaning">daylight saving time changes by itself</td><td data-th="Default">Europe/Berlin</td></tr>
+     <tr><td data-th="Setting">Minimum elevation above the horizon</td><td data-th="Meaning">0 to 80°; lower passes are skipped</td><td data-th="Default">10°</td></tr>
+     <tr><td data-th="Setting">Visible passes only</td><td data-th="Meaning">shows only what the naked eye can see</td><td data-th="Default">off</td></tr>
+     <tr><td data-th="Setting">Blink beforehand</td><td data-th="Meaning">0 to 30 minutes before a visible pass</td><td data-th="Default">5 minutes</td></tr>
+     <tr><td data-th="Setting">Colours</td><td data-th="Meaning">dark, light or automatic (light while the sun is up)</td><td data-th="Default">dark</td></tr>
+     <tr><td data-th="Setting">Red light for outdoors</td><td data-th="Meaning">protects eyes that have adapted to the dark</td><td data-th="Default">off</td></tr>
+     <tr><td data-th="Setting">Brightness</td><td data-th="Meaning">5 to 100 %</td><td data-th="Default">80 %</td></tr>
+     <tr><td data-th="Setting">Units</td><td data-th="Meaning">kilometres or miles</td><td data-th="Default">kilometres</td></tr>
+     <tr><td data-th="Setting">Rotate the picture by 180°</td><td data-th="Meaning">for the USB socket on the other side</td><td data-th="Default">off</td></tr>
+    </tbody></table></div>
 </section></div>
 
 <div class="grp"><h2 id="tech" class="coll" role="button" tabindex="0" aria-expanded="true"><span class="num">5</span><span data-l="de">Technik</span><span data-l="en">How it works</span></h2>
