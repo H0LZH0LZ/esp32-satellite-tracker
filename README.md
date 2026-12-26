@@ -1,17 +1,18 @@
-# ESP32 Satellite Tracker
+# Satelliten-Tracker
 
 🇩🇪 **Deutsch** · 🇬🇧 [English](README.en.md)
 
 Satelliten-Tracker für das **LILYGO T-Display-S3**: Er zeigt, wo die ISS und andere Satelliten
 gerade am Himmel stehen und wann der nächste Überflug kommt. Die Bahn berechnet das Gerät selbst.
 
-**[Projektseite mit Installation im Browser](https://h0lzh0lz.github.io/esp32-satellite-tracker/?lang=de)** · **[Demo ohne Board](https://h0lzh0lz.github.io/esp32-satellite-tracker/demo/?lang=de)**
-
 ![Überflug der ISS im Zeitraffer](docs/img/ueberflug.gif)
 
+**[Projektseite mit Installation im Browser](https://h0lzh0lz.github.io/esp32-satellite-tracker/?lang=de)** · **[Demo](https://h0lzh0lz.github.io/esp32-satellite-tracker/demo/?lang=de)**
+
 > **Stand:** Vorschau, die Firmware ist noch nicht am Board getestet. Bis das Gerät eigene Bahndaten geladen hat,
-> rechnet es mit gekennzeichneten **Beispieldaten** von Ende Dezember 2026.
-> Der Plan steht im [Startauftrag](STARTAUFTRAG.md).
+> rechnet es mit gekennzeichneten **Beispieldaten** von Ende Dezember 2026. Der Plan steht im [Startauftrag](STARTAUFTRAG.md).
+
+## Funktionen
 
 | Himmelsradar | Nächster Überflug |
 |---|---|
@@ -27,6 +28,31 @@ gerade am Himmel stehen und wann der nächste Überflug kommt. Die Bahn berechne
 - **Sichtbar** heißt: Der Satellit ist beschienen, steht mindestens 10° hoch und die Sonne mindestens 6° unter dem Horizont.
 - **Auto-Modus:** zeigt immer den Satelliten, der als Nächstes kommt oder gerade überfliegt.
 - Fünf Minuten vor einem sichtbaren Überflug blinkt der Countdown.
+
+## Installation
+
+1. Firmware über die [Projektseite](https://h0lzh0lz.github.io/esp32-satellite-tracker/?lang=de#install) aufspielen (Chrome oder Edge am PC). Beim ersten Start öffnet das Gerät das WLAN **Satelliten-Tracker** und zeigt es auf dem Display an.
+2. Mit dem Handy verbinden. Die Einstellungsseite öffnet sich meist von selbst, sonst `http://192.168.4.1` aufrufen.
+3. Unter **WLAN** das eigene Netz auswählen und speichern. Bis zu 8 Netze sind möglich, das Gerät nimmt das stärkste.
+4. Zurück im Heimnetz `http://satellite-tracker.local` öffnen und den **Standort** einstellen. Bis dahin gilt Berlin.
+
+## Bedienung
+
+| Taste | kurz | lang |
+|---|---|---|
+| KEY | nächste Ansicht | Auto-Modus ein und aus, 2 Sekunden: Rotlicht |
+| BOOT | nächster Satellit | WLAN-Info, öffnet das Setup-WLAN für 5 Minuten |
+
+### Webseite des Geräts
+
+- Live-Bild des Displays mit den Tasten BOOT und KEY
+- Satelliten wählen, hinzufügen und entfernen, mit nächstem Überflug und Alter der Bahndaten
+- Standort über Ortssuche ([Open-Meteo](https://open-meteo.com), fragt der Browser) oder Koordinaten, Zeitzone
+- Mindesthöhe, nur sichtbare Überflüge, Vorwarnzeit
+- Farben dunkel, hell oder automatisch, Rotlicht für draußen, Helligkeit, km oder Meilen, Bild drehen
+- WLAN, Status, Protokoll, Zurücksetzen
+
+Die Seite hat kein Passwort: Jeder im Heimnetz kann die Einstellungen ändern. WLAN-Passwörter zeigt sie nie an.
 
 ## Satelliten
 
@@ -47,32 +73,18 @@ Sie kommen als CSV von [CelesTrak](https://celestrak.org), je Satellit höchsten
 Bei Fehlern wartet das Gerät immer länger, auch über einen Neustart hinweg, damit CelesTrak die Adresse nicht sperrt.
 Das Alter der Daten steht auf dem Display: ab 7 Tagen gelb, ab 21 Tagen rot.
 
-## Einrichtung
+## Genauigkeit
 
-1. Firmware über die [Projektseite](https://h0lzh0lz.github.io/esp32-satellite-tracker/?lang=de#install) aufspielen (Chrome oder Edge am PC). Beim ersten Start öffnet das Gerät das WLAN **Satelliten-Tracker** und zeigt es auf dem Display an.
-2. Mit dem Handy verbinden. Die Einstellungsseite öffnet sich meist von selbst, sonst `http://192.168.4.1` aufrufen.
-3. Unter **WLAN** das eigene Netz auswählen und speichern. Bis zu 8 Netze sind möglich, das Gerät nimmt das stärkste.
-4. Zurück im Heimnetz `http://satellite-tracker.local` öffnen und den **Standort** einstellen. Bis dahin gilt Berlin.
+| Vergleich | größte Abweichung |
+|---|---|
+| Prüfdaten von Vallado, 33 Satelliten, 667 Punkte | 0,1 mm |
+| Skyfield, Richtung und Höhe am Himmel | 0,014° |
+| Skyfield, 154 Überflüge: Auf- und Untergang | 1,3 s |
+| Skyfield, sichtbares Zeitfenster | 0,5 s |
 
-## Webseite des Geräts
+Das ist der Rechenfehler. Dazu kommt die Alterung der Bahndaten, bei der ISS schon nach wenigen Tagen mehrere Sekunden.
 
-- Live-Bild des Displays mit den Tasten BOOT und KEY
-- Satelliten wählen, hinzufügen und entfernen, mit nächstem Überflug und Alter der Bahndaten
-- Standort über Ortssuche ([Open-Meteo](https://open-meteo.com), fragt der Browser) oder Koordinaten, Zeitzone
-- Mindesthöhe, nur sichtbare Überflüge, Vorwarnzeit
-- Farben dunkel, hell oder automatisch, Rotlicht für draußen, Helligkeit, km oder Meilen, Bild drehen
-- WLAN, Status, Protokoll, Zurücksetzen
-
-Die Seite hat kein Passwort: Jeder im Heimnetz kann die Einstellungen ändern. WLAN-Passwörter zeigt sie nie an.
-
-## Tasten
-
-| Taste | kurz | lang |
-|---|---|---|
-| KEY | nächste Ansicht | Auto-Modus ein und aus, 2 Sekunden: Rotlicht |
-| BOOT | nächster Satellit | WLAN-Info, öffnet das Setup-WLAN für 5 Minuten |
-
-## Bauen und prüfen
+## Selbst bauen
 
 ```
 pip install -r requirements.txt
@@ -86,17 +98,6 @@ python3 tools/make_preview.py   # Bilder dieser Seite
 ```
 
 GitHub Actions prüft und baut alles bei jedem Push auf `main` und veröffentlicht die Projektseite.
-
-## Genauigkeit
-
-| Vergleich | größte Abweichung |
-|---|---|
-| Prüfdaten von Vallado, 33 Satelliten, 667 Punkte | 0,1 mm |
-| Skyfield, Richtung und Höhe am Himmel | 0,014° |
-| Skyfield, 154 Überflüge: Auf- und Untergang | 1,3 s |
-| Skyfield, sichtbares Zeitfenster | 0,5 s |
-
-Das ist der Rechenfehler. Dazu kommt die Alterung der Bahndaten, bei der ISS schon nach wenigen Tagen mehrere Sekunden.
 
 ## Herkunft und Lizenzen
 

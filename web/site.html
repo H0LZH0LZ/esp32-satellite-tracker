@@ -42,6 +42,7 @@ h1 .ver{display:inline-block;margin-left:8px;padding:1px 8px;border-radius:var(-
 
 /* Abschnitte: fette Überschrift, Inhalt als Karte, aufklappbar */
 h2{display:flex;align-items:center;min-height:52px;margin:0;padding:0;font-size:18px;font-weight:700;scroll-margin-top:calc(env(safe-area-inset-top) + 64px)}
+h2 .num{margin-right:8px;color:var(--mute);font-weight:600}
 h2.coll{cursor:pointer;justify-content:space-between;user-select:none;-webkit-tap-highlight-color:transparent}
 h2.coll::after{content:"";width:8px;height:8px;margin:0 10px 4px 0;border:solid var(--acc);border-width:0 2px 2px 0;transition:transform .2s;transform:rotate(-135deg) translate(-2px,-2px)}
 .grp.closed>h2.coll::after{transform:rotate(45deg)}
@@ -148,9 +149,9 @@ footer.copy{text-align:center;font-size:12px;color:var(--mute);opacity:.7;paddin
  <a href="#hardware"><span data-l="de">Hardware</span><span data-l="en">Hardware</span></a>
  <a href="#install"><span data-l="de">Installation</span><span data-l="en">Installation</span></a>
  <a href="#usage"><span data-l="de">Bedienung</span><span data-l="en">Operation</span></a>
- <a href="#tech"><span data-l="de">Technik</span><span data-l="en">Technology</span></a>
+ <a href="#tech"><span data-l="de">Technik</span><span data-l="en">How it works</span></a>
  <a href="#trouble"><span data-l="de">Fehlersuche</span><span data-l="en">Troubleshooting</span></a>
- <a href="#origin"><span data-l="de">Herkunft und Lizenzen</span><span data-l="en">Origins and licences</span></a>
+ <a href="#origin"><span data-l="de">Herkunft und Lizenzen</span><span data-l="en">Origin and licenses</span></a>
 </nav>
 <div id="shade"></div>
 
@@ -181,7 +182,7 @@ footer.copy{text-align:center;font-size:12px;color:var(--mute);opacity:.7;paddin
  <a class="row" target="_blank" rel="noopener" data-l="en" href="https://celestrak.org"><span>CelesTrak<small class="note">Source of the orbit data, search for catalogue numbers</small></span><span>›</span></a>
 </section></div>
 
-<div class="grp"><h2 id="overview" class="coll" role="button" tabindex="0" aria-expanded="true"><span data-l="de">Überblick</span><span data-l="en">Overview</span></h2>
+<div class="grp"><h2 id="overview" class="coll" role="button" tabindex="0" aria-expanded="true"><span class="num">1</span><span data-l="de">Überblick</span><span data-l="en">Overview</span></h2>
 <section class="doc">
  <div data-l="de">
   <div class="pics">
@@ -217,7 +218,7 @@ footer.copy{text-align:center;font-size:12px;color:var(--mute);opacity:.7;paddin
  </div>
 </section></div>
 
-<div class="grp"><h2 id="hardware" class="coll" role="button" tabindex="0" aria-expanded="true"><span data-l="de">Hardware</span><span data-l="en">Hardware</span></h2>
+<div class="grp"><h2 id="hardware" class="coll" role="button" tabindex="0" aria-expanded="true"><span class="num">2</span><span data-l="de">Hardware</span><span data-l="en">Hardware</span></h2>
 <section class="doc">
  <div data-l="de">
   <p>Du brauchst nur ein <b><a href="https://github.com/Xinyuan-LilyGO/T-Display-S3" target="_blank" rel="noopener">LILYGO T-Display-S3</a></b> und ein USB-C-Datenkabel. Nichts wird verdrahtet.</p>
@@ -241,7 +242,7 @@ footer.copy{text-align:center;font-size:12px;color:var(--mute);opacity:.7;paddin
  </div>
 </section></div>
 
-<div class="grp"><h2 id="install" class="coll" role="button" tabindex="0" aria-expanded="true"><span data-l="de">Installation</span><span data-l="en">Installation</span></h2>
+<div class="grp"><h2 id="install" class="coll" role="button" tabindex="0" aria-expanded="true"><span class="num">3</span><span data-l="de">Installation</span><span data-l="en">Installation</span></h2>
 <section class="doc">
  <div data-l="de">
   <p class="warn"><b>Vorschau:</b> Diese Firmware wurde noch nicht auf dem Board getestet.</p>
@@ -283,7 +284,7 @@ footer.copy{text-align:center;font-size:12px;color:var(--mute);opacity:.7;paddin
  </div>
 </section></div>
 
-<div class="grp"><h2 id="usage" class="coll" role="button" tabindex="0" aria-expanded="true"><span data-l="de">Bedienung</span><span data-l="en">Operation</span></h2>
+<div class="grp"><h2 id="usage" class="coll" role="button" tabindex="0" aria-expanded="true"><span class="num">4</span><span data-l="de">Bedienung</span><span data-l="en">Operation</span></h2>
 <section class="doc">
  <div data-l="de">
   <div class="tw"><table>
@@ -321,7 +322,7 @@ footer.copy{text-align:center;font-size:12px;color:var(--mute);opacity:.7;paddin
  </div>
 </section></div>
 
-<div class="grp"><h2 id="tech" class="coll" role="button" tabindex="0" aria-expanded="true"><span data-l="de">Technik</span><span data-l="en">Technology</span></h2>
+<div class="grp"><h2 id="tech" class="coll" role="button" tabindex="0" aria-expanded="true"><span class="num">5</span><span data-l="de">Technik</span><span data-l="en">How it works</span></h2>
 <section class="doc">
  <div data-l="de">
   <p>Das Gerät berechnet die Bahnen selbst mit dem Modell <b>SGP4</b>. Aus dem Internet kommen nur Uhrzeit und Bahndaten.</p>
@@ -361,7 +362,7 @@ footer.copy{text-align:center;font-size:12px;color:var(--mute);opacity:.7;paddin
  </div>
 </section></div>
 
-<div class="grp"><h2 id="trouble" class="coll" role="button" tabindex="0" aria-expanded="true"><span data-l="de">Fehlersuche</span><span data-l="en">Troubleshooting</span></h2>
+<div class="grp"><h2 id="trouble" class="coll" role="button" tabindex="0" aria-expanded="true"><span class="num">6</span><span data-l="de">Fehlersuche</span><span data-l="en">Troubleshooting</span></h2>
 <section class="doc">
  <div data-l="de">
   <div class="tw"><table>
@@ -389,7 +390,7 @@ footer.copy{text-align:center;font-size:12px;color:var(--mute);opacity:.7;paddin
  </div>
 </section></div>
 
-<div class="grp"><h2 id="origin" class="coll" role="button" tabindex="0" aria-expanded="true"><span data-l="de">Herkunft und Lizenzen</span><span data-l="en">Origins and licences</span></h2>
+<div class="grp"><h2 id="origin" class="coll" role="button" tabindex="0" aria-expanded="true"><span data-l="de">Herkunft und Lizenzen</span><span data-l="en">Origin and licenses</span></h2>
 <section class="doc">
  <div data-l="de">
   <p>Der eigene Code steht unter der <a href="https://github.com/H0LZH0LZ/esp32-satellite-tracker/blob/main/LICENSE" target="_blank" rel="noopener">MIT-Lizenz</a>.</p>

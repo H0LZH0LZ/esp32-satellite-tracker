@@ -1,17 +1,18 @@
-# ESP32 Satellite Tracker
+# Satellite Tracker
 
 🇩🇪 [Deutsch](README.md) · 🇬🇧 **English**
 
 Satellite tracker for the **LILYGO T-Display-S3**: it shows where the ISS and other satellites
 are in the sky right now and when the next pass is due. The device calculates the orbit itself.
 
-**[Project page with browser installation](https://h0lzh0lz.github.io/esp32-satellite-tracker/?lang=en)** · **[Demo without a board](https://h0lzh0lz.github.io/esp32-satellite-tracker/demo/?lang=en)**
-
 ![ISS pass in time lapse](docs/img/ueberflug-en.gif)
 
+**[Project page with browser installation](https://h0lzh0lz.github.io/esp32-satellite-tracker/?lang=en)** · **[Demo](https://h0lzh0lz.github.io/esp32-satellite-tracker/demo/?lang=en)**
+
 > **Status:** preview, the firmware has not been tested on the board yet. Until the device has loaded its own orbit data
-> it uses labelled **sample data** from late December 2026.
-> The plan is in the [project brief](STARTAUFTRAG.md) (German).
+> it uses labelled **sample data** from late December 2026. The plan is in the [project brief](STARTAUFTRAG.md) (German).
+
+## Features
 
 | Sky radar | Next pass |
 |---|---|
@@ -27,6 +28,31 @@ are in the sky right now and when the next pass is due. The device calculates th
 - **Visible** means the satellite is sunlit and at least 10° high while the sun is at least 6° below the horizon.
 - **Auto mode:** always shows the satellite that is passing over now or comes next.
 - The countdown blinks for five minutes before a visible pass.
+
+## Installation
+
+1. Install the firmware from the [project page](https://h0lzh0lz.github.io/esp32-satellite-tracker/?lang=en#install) (Chrome or Edge on a PC). On first start the device opens the Wi-Fi **Satelliten-Tracker** and shows it on the display.
+2. Join it with your phone. The settings page usually opens by itself, otherwise go to `http://192.168.4.1`.
+3. Pick and save your own network under **Wi-Fi**. Up to 8 networks are possible, the device picks the strongest.
+4. Back in your home network open `http://satellite-tracker.local` and set the **location**. Until then it is Berlin.
+
+## Operation
+
+| Button | short press | long press |
+|---|---|---|
+| KEY | next view | auto mode on and off, 2 seconds: red light |
+| BOOT | next satellite | Wi-Fi info, opens the setup Wi-Fi for 5 minutes |
+
+### Web page of the device
+
+- Live picture of the display with the buttons BOOT and KEY
+- Select, add and remove satellites, with next pass and age of the orbit data
+- Location by place search ([Open-Meteo](https://open-meteo.com), asked by the browser) or coordinates, time zone
+- Minimum elevation, visible passes only, warning time
+- Dark, light or automatic colours, red light for outdoors, brightness, km or miles, rotated picture
+- Wi-Fi, status, log, reset
+
+The page has no password: anyone in your home network can change the settings. It never shows Wi-Fi passwords.
 
 ## Satellites
 
@@ -47,32 +73,18 @@ It comes as CSV from [CelesTrak](https://celestrak.org), at most twice a day per
 After errors the device waits longer and longer, even across restarts, so that CelesTrak does not block the address.
 The display shows the age of the data: yellow from 7 days, red from 21 days.
 
-## Setup
+## Accuracy
 
-1. Install the firmware from the [project page](https://h0lzh0lz.github.io/esp32-satellite-tracker/?lang=en#install) (Chrome or Edge on a PC). On first start the device opens the Wi-Fi **Satelliten-Tracker** and shows it on the display.
-2. Join it with your phone. The settings page usually opens by itself, otherwise go to `http://192.168.4.1`.
-3. Pick and save your own network under **Wi-Fi**. Up to 8 networks are possible, the device picks the strongest.
-4. Back in your home network open `http://satellite-tracker.local` and set the **location**. Until then it is Berlin.
+| Compared with | largest deviation |
+|---|---|
+| Vallado's test data, 33 satellites, 667 points | 0.1 mm |
+| Skyfield, direction and elevation in the sky | 0.014° |
+| Skyfield, 154 passes: rise and set | 1.3 s |
+| Skyfield, visible time window | 0.5 s |
 
-## Web page of the device
+This is the calculation error. Ageing orbit data adds to it, for the ISS several seconds after only a few days.
 
-- Live picture of the display with the buttons BOOT and KEY
-- Select, add and remove satellites, with next pass and age of the orbit data
-- Location by place search ([Open-Meteo](https://open-meteo.com), asked by the browser) or coordinates, time zone
-- Minimum elevation, visible passes only, warning time
-- Dark, light or automatic colours, red light for outdoors, brightness, km or miles, rotated picture
-- Wi-Fi, status, log, reset
-
-The page has no password: anyone in your home network can change the settings. It never shows Wi-Fi passwords.
-
-## Buttons
-
-| Button | short press | long press |
-|---|---|---|
-| KEY | next view | auto mode on and off, 2 seconds: red light |
-| BOOT | next satellite | Wi-Fi info, opens the setup Wi-Fi for 5 minutes |
-
-## Build and test
+## Building it yourself
 
 ```
 pip install -r requirements.txt
@@ -87,18 +99,7 @@ python3 tools/make_preview.py   # images on this page
 
 GitHub Actions tests and builds everything on each push to `main` and publishes the project page.
 
-## Accuracy
-
-| Compared with | largest deviation |
-|---|---|
-| Vallado's test data, 33 satellites, 667 points | 0.1 mm |
-| Skyfield, direction and elevation in the sky | 0.014° |
-| Skyfield, 154 passes: rise and set | 1.3 s |
-| Skyfield, visible time window | 0.5 s |
-
-This is the calculation error. Ageing orbit data adds to it, for the ISS several seconds after only a few days.
-
-## Origins and licences
+## Origin and licenses
 
 Own code: [MIT](LICENSE).
 
