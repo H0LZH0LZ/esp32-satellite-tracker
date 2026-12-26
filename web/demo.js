@@ -2,7 +2,7 @@
    als WebAssembly und zeichnet das Display flüssig statt als Live-Bild. */
 {
   const real = window.fetch.bind(window), started = Date.now();
-  let ex = null, now = 0, speed = 1, last = 0, cfg = {}, scanAt = 0, nets = ['FRITZ!Box Demo'], appass = 0;
+  let ex = null, now = 0, speed = 1, last = 0, cfg = {}, scanAt = 0, nets = ['FRITZ!Box Demo'], appass = 0, host = 'satellite-tracker';
   const log = [], found = [['FRITZ!Box Demo', -52, 0], ['Werkstatt', -64, 0], ['Balkon', -71, 0], ['Gast', -83, 1]];
 
   // Ortszeit minus UTC in Sekunden; je Viertelstunde nur einmal bestimmt, weil Intl langsam ist
@@ -45,13 +45,14 @@
     if (path === '/api/time') return { r: 'ok' };
     if (path === '/api/status') {
       const on = nets.length > 0;
-      return { demo: 1, online: +on, ssid: nets[0] || '', ip: on ? '192.168.178.42' : '', rssi: on ? -52 : 0, ap: +!on, appass, fps: 25, heap: 142,
+      return { demo: 1, base: host, host: host + '-1', boards: [], online: +on, ssid: nets[0] || '', ip: on ? '192.168.178.42' : '', rssi: on ? -52 : 0, ap: +!on, appass, fps: 25, heap: 142,
         up: Math.round((Date.now() - started) / 1000) + 5400, v: 'Demo', time: Math.floor(now), nets };
     }
     if (path === '/api/scan') { scanAt = Date.now(); return { running: 1 }; }
     if (path === '/api/scan?poll') return Date.now() - scanAt < 1500 ? { running: 1 } : { running: 0, networks: found.map(f => ({ ssid: f[0], rssi: f[1], open: f[2] })) };
     if (path === '/api/wifi') { const s = d.get('ssid'); if (!nets.includes(s)) { if (nets.length >= 8) return { r: 'full' }; nets.push(s); } return { r: 'ok' }; }
     if (path === '/api/wifi/delete') { nets = nets.filter(n => n !== d.get('ssid')); return { r: 'ok' }; }
+    if (path === '/api/host') { if (!/^[a-z0-9]([a-z0-9-]{0,30}[a-z0-9])?$/i.test(d.get('name'))) { return { r: 'badname' }; } host = d.get('name').toLowerCase(); return { r: 'ok' }; }
     if (path === '/api/appass') { appass = d.get('pw') ? 1 : 0; return { r: 'ok' }; }
     return null;
   }

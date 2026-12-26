@@ -231,6 +231,11 @@ dialog{max-width:min(420px,calc(100% - 32px));padding:18px;color:var(--fg);backg
 <div class="inl"><input type="password" id="appw" autocomplete="new-password" maxlength="63"><button type="submit" class="sec" data-i="save">Speichern</button></div>
 <small data-i="h_appw">8–63 Zeichen, leer speichern = offen. Gilt ab dem nächsten Öffnen. Vergessen? BOOT lang drücken, das Display zeigt es an.</small>
 </form>
+<form id="f_host" autocomplete="off">
+<label for="host" data-i="host">Name im Netz</label>
+<div class="inl"><input type="text" id="host" maxlength="32" autocapitalize="none" autocorrect="off" spellcheck="false" required><button type="submit" class="sec" data-i="save">Speichern</button></div>
+<small data-i="h_host">Buchstaben, Ziffern und Bindestrich. Mehrere Boards im selben Netz nummerieren sich selbst: Das erste heißt …-1.local, das nächste -2. Auf den Namen ohne Nummer hört das erste.</small>
+</form>
 </section>
 
 <h2 id="s_status">Status</h2>
@@ -264,7 +269,7 @@ theme:'Colours',t0:'Dark',t1:'Light',t2:'Automatic',h_theme:'Automatic: light wh
 light:'Brightness',units:'Units',m0:'Kilometres',m1:'Miles',flip:'Rotate the picture by 180°',
 h_wifi:'Enter your Wi-Fi here to reach this page in your home network at http://satellite-tracker.local and to let the device load time and orbit data.',
 nets:'Saved networks',ssid:'Network name (SSID)',npw:'Password',h_npw:'Leave empty for open networks. Up to 8 networks, the device picks the strongest.',netsave:'Save network and connect',
-appw:'Password of the setup Wi-Fi',save:'Save',h_appw:'8–63 characters, save empty = open. Takes effect the next time it opens. Forgotten? Hold BOOT, the display shows it.',
+appw:'Password of the setup Wi-Fi',save:'Save',host:'Name in the network',h_host:'Letters, digits and hyphens. Several boards on the same network number themselves: the first is called …-1.local, the next -2. The first one also answers to the name without a number.',h_appw:'8–63 characters, save empty = open. Takes effect the next time it opens. Forgotten? Hold BOOT, the display shows it.',
 loading:'Loading …',h_reset:'The Wi-Fi stays saved in both cases.',rstset:'Settings to defaults',rstsat:'Satellite list to preset',
 demo:'<b>Demo:</b> This is the page your device serves. Everything here is simulated and runs on real orbit data from 23 to 25 December 2026.',d_time:'Demo time',d_next:'To the next pass',d_vis:'To the next visible one'};
 const $=id=>document.getElementById(id),doc=document.documentElement;
@@ -391,7 +396,7 @@ function ask(t,yes){const d=document.createElement('dialog'),p=document.createEl
  p.textContent=t;b.className='btns';n.className='sec';n.textContent=T('Abbrechen','Cancel');y.textContent='OK';b.append(n,y);d.append(p,b);document.body.append(d);
  n.onclick=()=>d.close();y.onclick=()=>{d.close();yes()};d.onclose=()=>d.remove();d.showModal()}
 // ---- WLAN ----
-const MSG={ok:['Gespeichert ✓','Saved ✓'],invalid:['Name 1–32 Zeichen, Passwort leer oder 8–63 Zeichen','Name 1–32 characters, password empty or 8–63 characters'],
+const MSG={ok:['Gespeichert ✓','Saved ✓'],badname:['Nur Buchstaben, Ziffern und Bindestrich','Letters, digits and hyphens only'],invalid:['Name 1–32 Zeichen, Passwort leer oder 8–63 Zeichen','Name 1–32 characters, password empty or 8–63 characters'],
  badid:['Bitte eine Katalognummer eingeben (nur Ziffern)','Please enter a catalogue number (digits only)'],exists:['Ist schon in der Liste','Already in the list'],
  fullsat:['Liste voll, bitte erst einen Satelliten entfernen','List full, please remove a satellite first'],lastsat:['Mindestens ein Satellit muss bleiben','At least one satellite must remain'],
  full:['Liste voll (8 Netze), bitte erst eins löschen','List full (8 networks), please delete one first'],notfound:['Nicht gefunden','Not found']};
@@ -415,6 +420,7 @@ $('scanBtn').addEventListener('click',async()=>{scanBusy=true;scanText();const u
 const badPw=p=>p&&(p.length<8||p.length>63);
 $('f_net').addEventListener('submit',async e=>{e.preventDefault();const ssid=$('ssid').value.trim(),pw=$('npw').value;
  if(badPw(pw)){note(false,T(...MSG.invalid));return}if(await post('/api/wifi',{ssid,pw})){$('ssid').value='';$('npw').value=''}});
+$('f_host').addEventListener('submit',async e=>{e.preventDefault();$('host').blur();await post('/api/host',{name:$('host').value.trim()})});
 $('f_ap').addEventListener('submit',async e=>{e.preventDefault();const pw=$('appw').value;
  if(badPw(pw)){note(false,T('Passwort: leer oder 8–63 Zeichen','Password: empty or 8–63 characters'));return}if(await post('/api/appass',{pw}))$('appw').value=''});
 // ---- Status ----
@@ -422,7 +428,7 @@ const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',
 function dur(s){const d=Math.floor(s/86400),h=Math.floor(s/3600)%24,m=Math.floor(s/60)%60;return(d?d+T(' T. ',' d '):'')+h+T(' Std. ',' h ')+m+T(' Min.',' min')}
 function status(s){st=s;nets(s);const R=[],row=(k,v,c)=>R.push('<div class="srow"><div class="k">'+k+'</div><div class="v'+(c?' '+c:'')+'">'+v+'</div></div>');
  row(T('Heimnetz','Home network'),s.online?esc(s.ssid)+' ('+String(s.rssi).replace('-','−')+' dBm, '+bars(s.rssi)+')':T('nicht verbunden','not connected'),s.online?'ok':s.nets.length?'warn':'');
- if(s.online)row(T('Adresse','Address'),'satellite-tracker.local<br>'+esc(s.ip));
+ if(s.online)row(T('Adresse','Address'),esc(s.host)+'.local<br>'+esc(s.ip));if(s.boards.length)row(T('Weitere Boards','Other boards'),s.boards.map(b=>'<a href="http://'+esc(b[1])+'/">'+esc(b[0])+'</a>').join('<br>'));if(document.activeElement!==$('host'))$('host').value=s.base;
  row(T('Setup-WLAN „Satelliten-Tracker“','Setup Wi-Fi “Satelliten-Tracker”'),s.ap?T('an','on')+', 192.168.4.1':T('aus','off'));
  row(T('Uhrzeit','Time'),s.time?esc(when(s.time,true)):T('noch unbekannt','not known yet'),s.time?'':'warn');
  row(T('Bildrate','Frame rate'),Math.round(s.fps)+' fps');row(T('Freier Speicher','Free memory'),s.heap+' KB');row(T('Laufzeit','Uptime'),dur(s.up));row('Firmware',esc(s.v));

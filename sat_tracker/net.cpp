@@ -1,10 +1,10 @@
 #include "net.h"
 #include <DNSServer.h>
-#include <ESPmDNS.h>
 #include <Preferences.h>
 #include <WiFi.h>
 #include "config.h"
 #include "log.h"
+#include "names.h"
 
 namespace net {
 namespace {
@@ -143,10 +143,8 @@ void begin() {
   load();
   WiFi.persistent(false);
   WiFi.setAutoReconnect(false);
-  WiFi.setHostname(HOSTNAME);
+  names::begin(HOSTNAME);
   WiFi.mode(WIFI_STA);
-  MDNS.begin(HOSTNAME);
-  MDNS.addService("http", "tcp", 80);
   reconnect();
 }
 
@@ -160,7 +158,7 @@ void loop(uint32_t now) {
       if (connected) {
         state = State::Online;
         since = now;
-        LOG("Verbunden: http://%s.local oder http://%s", "Connected: http://%s.local or http://%s", HOSTNAME, WiFi.localIP().toString().c_str());
+        LOG("Verbunden: http://%s.local oder http://%s", "Connected: http://%s.local or http://%s", names::host().c_str(), WiFi.localIP().toString().c_str());
         // Noch kurz offen lassen, damit die Seite im Setup-WLAN die neue Adresse zeigen kann
         if (ap) apUntil = (now + AP_LINGER_MS) | 1;
       } else if (now - since > JOIN_MS) {

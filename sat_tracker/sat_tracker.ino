@@ -23,6 +23,7 @@
 #include "fetch.h"
 #include "fleet.h"
 #include "log.h"
+#include "names.h"
 #include "net.h"
 #include "planner.h"
 #include "presets.h"
@@ -229,7 +230,7 @@ static void updateNetInfo() {
     strlcpy(n.ssid, WiFi.SSID().c_str(), sizeof n.ssid);
     strlcpy(n.ip, WiFi.localIP().toString().c_str(), sizeof n.ip);
   }
-  snprintf(n.host, sizeof n.host, "%s.local", HOSTNAME);
+  snprintf(n.host, sizeof n.host, "%s.local", names::host().c_str());
   strlcpy(n.apName, AP_NAME, sizeof n.apName);
   strlcpy(n.apPass, net::apPass().c_str(), sizeof n.apPass);
   Locked l(stateLock);

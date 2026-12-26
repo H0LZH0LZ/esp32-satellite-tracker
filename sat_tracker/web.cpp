@@ -4,6 +4,7 @@
 #include <sys/time.h>
 #include "config.h"
 #include "log.h"
+#include "names.h"
 #include "net.h"
 #include "webpage.h"
 
@@ -105,7 +106,7 @@ void postReset() {
 void sendStatus() {
   const bool on = net::online();
   const time_t t = time(nullptr);
-  String j = String("{\"online\":") + (on ? 1 : 0) + ",\"ssid\":" + quote(on ? WiFi.SSID() : String()) +
+  String j = "{" + names::json() + ",\"online\":" + (on ? 1 : 0) + ",\"ssid\":" + quote(on ? WiFi.SSID() : String()) +
              ",\"ip\":\"" + (on ? WiFi.localIP().toString() : String()) + "\",\"rssi\":" + (on ? WiFi.RSSI() : 0) +
              ",\"ap\":" + (net::apOn() ? 1 : 0) + ",\"appass\":" + (net::apPass().length() ? 1 : 0) +
              ",\"fps\":" + String(host.fps(), 1) + ",\"heap\":" + ESP.getFreeHeap() / 1024 + ",\"up\":" + millis() / 1000 +
@@ -173,6 +174,7 @@ void begin(const Host& h) {
   post("/api/wifi", postWifi);
   post("/api/wifi/delete", postWifiDelete);
   post("/api/appass", [] { result(net::setApPass(server.arg("pw")) ? "ok" : "invalid"); });
+  post("/api/host", [] { result(names::set(server.arg("name")) ? "ok" : "badname"); });
   server.onNotFound([] {
     if (!net::apOn()) { server.send(404, "text/plain", "404"); return; }
     // Setup-WLAN: das Handy fragt fremde Adressen ab und öffnet dann von selbst diese Seite

@@ -55,7 +55,7 @@ Board nicht erkannt? `BOOT` halten, `RST` drücken, `BOOT` loslassen und neu ver
 
 ### Einstellungen im Browser
 
-Im Heimnetz unter `http://satellite-tracker.local`, im Setup-WLAN unter `http://192.168.4.1`. Ohne Board kannst du alles in der [Demo](https://h0lzh0lz.github.io/esp32-satellite-tracker/demo/?lang=de) ausprobieren.
+Im Heimnetz unter `http://satellite-tracker.local`, im Setup-WLAN unter `http://192.168.4.1`. Ohne Board kannst du alles in der [Demo](https://h0lzh0lz.github.io/esp32-satellite-tracker/demo/?lang=de) ausprobieren. Mehrere Boards im selben Netz nummerieren sich selbst: Das erste heißt `satellite-tracker-1.local`, das zweite `satellite-tracker-2.local`. Auf `satellite-tracker.local` hört das erste.
 
 | Einstellung | Bedeutung | Standard |
 |---|---|---|

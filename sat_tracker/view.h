@@ -13,7 +13,7 @@ struct Palette { uint16_t bg, panel, disc, grid, rim, text, dim, green, yellow, 
 
 struct NetInfo {                          // für die WLAN-Info auf dem Display
   bool online = false, ap = false;
-  char ssid[33] = "", ip[16] = "", host[40] = "", apName[33] = "", apPass[64] = "";
+  char ssid[33] = "", ip[16] = "", host[48] = "", apName[33] = "", apPass[64] = "";
 };
 
 class View {
