@@ -8,7 +8,7 @@ are in the sky right now and when the next pass is due. The device calculates th
 ![ISS pass in time lapse](docs/img/ueberflug.gif)
 
 > **Status:** preview. Sky radar and countdown run on labelled **sample data** from late December 2026.
-> Downloading fresh orbit data is built in but still needs the Wi-Fi setup, which comes next.
+> Wi-Fi setup, web interface and downloading fresh orbit data are built in. Project page and browser installation will follow.
 > The firmware builds but has not been tested on the board yet.
 > The plan is in the [project brief](STARTAUFTRAG.md) (German).
 
@@ -33,7 +33,7 @@ are in the sky right now and when the next pass is due. The device calculates th
 | SO-50 | 27607 | no | amateur radio, FM |
 | RS-44 | 44909 | no | amateur radio, linear transponder |
 
-Up to twelve are possible. Later you can add more in the browser by catalogue number.
+Up to twelve are possible. Add more by catalogue number on the web page of the device.
 
 ## Orbit data
 
@@ -41,20 +41,38 @@ It comes as CSV from [CelesTrak](https://celestrak.org), at most twice a day per
 After errors the device waits longer and longer, even across restarts, so that CelesTrak does not block the address.
 The display shows the age of the data: yellow from 7 days, red from 21 days.
 
+## Setup
+
+1. Flash the firmware. On first start the device opens the Wi-Fi **Satelliten-Tracker** and shows it on the display.
+2. Join it with your phone. The settings page usually opens by itself, otherwise go to `http://192.168.4.1`.
+3. Pick and save your own network under **Wi-Fi**. Up to 8 networks are possible, the device picks the strongest.
+4. Back in your home network open `http://satellite-tracker.local` and set the **location**. Until then it is Berlin.
+
+## Web page of the device
+
+- Live picture of the display with the buttons BOOT and KEY
+- Select, add and remove satellites, with next pass and age of the orbit data
+- Location by place search ([Open-Meteo](https://open-meteo.com), asked by the browser) or coordinates, time zone
+- Minimum elevation, visible passes only, warning time
+- Dark, light or automatic colours, red light for outdoors, brightness, km or miles, rotated picture
+- Wi-Fi, status, log, reset
+
+The page has no password: anyone in your home network can change the settings. It never shows Wi-Fi passwords.
+
 ## Buttons
 
 | Button | short press | long press |
 |---|---|---|
-| KEY | next view | auto mode on and off |
-| BOOT | next satellite | – |
+| KEY | next view | auto mode on and off, 2 seconds: red light |
+| BOOT | next satellite | Wi-Fi info, opens the setup Wi-Fi for 5 minutes |
 
 ## Build and test
 
 ```
-pip install platformio==6.2.0 ziglang==0.17.1 pillow
+pip install platformio==6.2.0 ziglang==0.17.1 pillow tzdata
 pio run -t upload               # firmware to the board
 bash tests/run.sh               # check orbit maths and views
-python3 tools/build_demo.py     # browser demo: build/demo/index.html
+python3 tools/build_pages.py    # after changes in web/: device page and demo (build/demo/index.html)
 node tests/test_demo.js         # check the demo in Chromium (Playwright)
 python3 tools/make_preview.py   # images on this page
 ```
@@ -77,10 +95,12 @@ Own code: [MIT](LICENSE).
 | What | Source | Licence |
 |---|---|---|
 | SGP4 core | [Sgp4-Library](https://github.com/Hopperpop/Sgp4-Library) by Hopperpop after David Vallado, [with two fixes](sat_tracker/sgp4/HERKUNFT.md) (German) | MIT |
-| Buttons, display configuration | [esp32-DigitalRain-Matrix](https://github.com/H0LZH0LZ/esp32-DigitalRain-Matrix), [esp32-mini-cpu](https://github.com/H0LZH0LZ/esp32-mini-cpu) | MIT |
+| Wi-Fi, structure and design of the web page, buttons, display configuration | [esp32-DigitalRain-Matrix](https://github.com/H0LZH0LZ/esp32-DigitalRain-Matrix), [esp32-mini-cpu](https://github.com/H0LZH0LZ/esp32-mini-cpu) | MIT |
 | Display driver | [LovyanGFX](https://github.com/lovyan03/LovyanGFX) | MIT / BSD |
 | Orbit data | [CelesTrak](https://celestrak.org) | – |
-| Font | [B612](https://github.com/polarsys/b612) | [SIL OFL 1.1](sat_tracker/LICENSE.B612) |
+| Place search | [Open-Meteo](https://open-meteo.com), data from [GeoNames](https://www.geonames.org) | CC BY 4.0 |
+| Web page font | [Raleway](https://github.com/impallari/Raleway) | [SIL OFL 1.1](web/font-OFL.txt) |
+| Display font | [B612](https://github.com/polarsys/b612) | [SIL OFL 1.1](sat_tracker/LICENSE.B612) |
 | Test data | Vallado's SGP4 test cases from [python-sgp4](https://github.com/brandon-rhodes/python-sgp4), reference values from [Skyfield](https://rhodesmill.org/skyfield/) | MIT |
 | Appearance | [esp32-air-traffic-monitor](https://github.com/H0LZH0LZ/esp32-air-traffic-monitor), as a model only, no code used | – |
 | Idea for the views | [Satellite Tracker](https://github.com/HB9IIU/ESP32_S3_INTEGRATED_DISPLAY_SAT_TRACKER) by HB9IIU, no code or images used | – |

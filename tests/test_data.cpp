@@ -146,6 +146,7 @@ static void planning() {
   f.loadPresets();
   const auto week = [&](const char* what, auto answer, bool reboot, int maxRequests, int maxPerSat) {
     Planner p;
+    f.loadPresets();
     std::map<uint32_t, int> per;
     std::map<uint32_t, double> lastOk;
     int requests = 0, errors2h = 0;
@@ -161,6 +162,7 @@ static void planning() {
       if (r == Fetch::Ok) {
         CHECK(!lastOk[id] || t - lastOk[id] >= 2 * 3600, "%s: %u nach %.0f s erneut", what, id, t - lastOk[id]);
         lastOk[id] = t;
+        if (f.entry(f.find(id)).sample) f.setData(Elements(f.entry(f.find(id)).data), false);
       } else if (r != Fetch::NoLink) {
         if (t - windowStart > 7200) { windowStart = t; errors2h = 0; }
         CHECK(++errors2h < 10, "%s: zu viele Fehler", what);
@@ -188,6 +190,15 @@ static void planning() {
   uint32_t id = p.due(f, RISE);
   p.done(id, Fetch::NoLink, RISE);
   CHECK(p.due(f, RISE + 61) == id, "nach einer Minute erneut");
+  // Entfernt und wieder hinzugefügt: Die Daten fehlen, trotzdem frühestens nach gut 2 Stunden erneut fragen
+  {
+    static Fleet g;
+    g.add(25544, "ISS", true);
+    Planner q;
+    CHECK(q.due(g, RISE) == 25544, "erste Abfrage");
+    q.done(25544, Fetch::Ok, RISE);
+    CHECK(!q.due(g, RISE + 7200) && q.due(g, RISE + Planner::AGAIN) == 25544, "fehlende Daten");
+  }
   // Uhr sprang zurück
   p.state.pause = RISE + 1e9;
   p.due(f, RISE);

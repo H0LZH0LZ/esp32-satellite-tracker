@@ -80,6 +80,24 @@ int main() {
   s.epoch = s.now + 5000;
   CHECK(View::ageDays(s) == 0, "Daten aus der Zukunft");
 
+  // WLAN-Info: alle Zustände, auch mit sehr langen Namen; alle Farbschemata
+  NetInfo n;
+  for (int i = 0; i < 4; i++) {
+    n.online = i & 1, n.ap = i & 2;
+    memset(n.ssid, 'W', 32), memset(n.apPass, 'W', 63), strcpy(n.host, "satellite-tracker.local"), strcpy(n.ip, "192.168.178.142"), strcpy(n.apName, "Satelliten-Tracker");
+    view.renderInfo(s, n, px.get());
+  }
+  for (int t = 0; t < THEME_COUNT; t++) { view.theme = uint8_t(t); draw(at(RISE + 300)); }
+  view.red = true;
+  draw(at(RISE + 300));
+  view.renderInfo(s, n, px.get());
+  bool onlyRed = true;                    // Rotlicht darf kein grünes oder blaues Licht enthalten
+  for (int i = 0; i < View::W * View::H; i++) onlyRed &= !(px[i] & 0x07FF);
+  CHECK(onlyRed, "Rotlicht ist nicht rein rot");
+  view.red = false;
+  view.miles = true;
+  draw(at(RISE));
+
   // Texte müssen auf den Bildschirm passen
   for (int l = 0; l < 2; l++) {
     for (Text t : {T_BELOW, T_TOO_BRIGHT, T_IN_SHADOW, T_TOO_LOW, T_FAINT, T_SEARCHING, T_NO_PASS, T_NONE_VISIBLE, T_NO_DATA})
@@ -92,6 +110,8 @@ int main() {
     for (Text t : {T_NOT_BRIGHT, T_NOT_SHADOW, T_NOT_LOW, T_NOT_FAINT})
       CHECK(Canvas::width(FONT_SMALL, TEXTS[t][l]) <= 200, "zu lang: %s", TEXTS[t][l]);
   }
+  for (int l = 0; l < 2; l++)
+    for (Text t : {T_HINT_SETUP, T_HINT_BACK}) CHECK(Canvas::width(FONT_SMALL, TEXTS[t][l]) <= 300, "zu lang: %s", TEXTS[t][l]);
   CHECK(Canvas::width(FONT_VALUE, "12.345") <= 69, "Entfernung");
   CHECK(Canvas::width(FONT_BIG, "23:59:59") <= 300, "Countdown");
   puts(failed ? "FEHLGESCHLAGEN" : "Tracker und Ansichten in Ordnung");

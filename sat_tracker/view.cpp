@@ -5,8 +5,14 @@
 #include "font.h"
 
 namespace {
-constexpr uint16_t BG = rgb(0x000000), PANEL = rgb(0x020A08), DISC = rgb(0x000B03), GRID = rgb(0x1C6B38), RIM = rgb(0x2E9A52);
-constexpr uint16_t TEXT = rgb(0xF4F7F5), DIM = rgb(0x7D9488), GREEN = rgb(0x3DF07A), YELLOW = rgb(0xFFC93C), BLUE = rgb(0x6FA8FF), RED = rgb(0xFF6B5E);
+//                      bg             panel          disc           grid           rim            text           dim
+constexpr Palette DARK  = {rgb(0x000000), rgb(0x020A08), rgb(0x000B03), rgb(0x1C6B38), rgb(0x2E9A52), rgb(0xF4F7F5), rgb(0x7D9488),
+                           rgb(0x3DF07A), rgb(0xFFC93C), rgb(0x6FA8FF), rgb(0xFF6B5E)};   // green yellow blue red
+constexpr Palette LIGHT = {rgb(0xE4EBE6), rgb(0xFFFFFF), rgb(0xFFFFFF), rgb(0x8CB79A), rgb(0x2C7D47), rgb(0x0B1510), rgb(0x55675C),
+                           rgb(0x0A7D35), rgb(0xB25E00), rgb(0x2B5FD0), rgb(0xC62828)};
+// Rotlicht: nur der rote Kanal, damit die Augen an die Dunkelheit gewöhnt bleiben
+constexpr Palette NIGHT = {rgb(0x000000), rgb(0x080000), rgb(0x080000), rgb(0x500000), rgb(0x800000), rgb(0xE00000), rgb(0x880000),
+                           rgb(0xB00000), rgb(0xFF0000), rgb(0x780000), rgb(0xFF0000)};
 constexpr float CX = 87, CY = 85, R = 80;
 constexpr float RAD = 0.017453293f;
 constexpr size_t LINE = 64;
@@ -60,9 +66,9 @@ int View::ageDays(const Snapshot& s) {
   return s.now > s.epoch ? int((s.now - s.epoch) / 86400) : 0;
 }
 
-uint16_t View::ageColor(const Snapshot& s) {
+uint16_t View::ageColor(const Snapshot& s) const {
   const int d = ageDays(s);
-  return d >= STALE_DAYS ? RED : d >= OLD_DAYS ? YELLOW : DIM;
+  return d >= STALE_DAYS ? pal->red : d >= OLD_DAYS ? pal->yellow : pal->dim;
 }
 
 bool View::warning(const Snapshot& s) const {
@@ -80,9 +86,15 @@ double View::countdown(const Snapshot& s) const {
   return (warning(s) ? s.pass.visFrom : s.now >= s.pass.rise ? s.pass.set : s.pass.rise) - s.now;
 }
 
+void View::pick(const Snapshot& s) {
+  const bool light = theme == THEME_LIGHT || (theme == THEME_AUTO && s.now > 0 && s.sunEl > 0);
+  pal = red ? &NIGHT : light ? &LIGHT : &DARK;
+}
+
 void View::render(const Snapshot& s, uint32_t ms, uint16_t* px) {
   Canvas c(px, W, H);
-  c.fill(BG);
+  pick(s);
+  c.fill(pal->bg);
   if (screen == SCREEN_PASS) {
     pass(c, s, ms);
   } else {
@@ -94,26 +106,26 @@ void View::render(const Snapshot& s, uint32_t ms, uint16_t* px) {
 // ---------------------------------------------------------------- Himmelsradar
 
 void View::radar(Canvas& c, const Snapshot& s, uint32_t ms) {
-  c.disc(CX, CY, R, DISC);
-  c.ring(CX, CY, R / 3, 1, GRID, 0.55f);     // 60 Grad
-  c.ring(CX, CY, R * 2 / 3, 1, GRID, 0.55f); // 30 Grad
-  c.line(CX - R, CY, CX + R, CY, 1, GRID, 0.4f);
-  c.line(CX, CY - R, CX, CY + R, 1, GRID, 0.4f);
+  c.disc(CX, CY, R, pal->disc);
+  c.ring(CX, CY, R / 3, 1, pal->grid, 0.55f);     // 60 Grad
+  c.ring(CX, CY, R * 2 / 3, 1, pal->grid, 0.55f); // 30 Grad
+  c.line(CX - R, CY, CX + R, CY, 1, pal->grid, 0.4f);
+  c.line(CX, CY - R, CX, CY + R, 1, pal->grid, 0.4f);
   for (int a = 0; a < 360; a += 30) {
     const float sx = sinf(a * RAD), sy = cosf(a * RAD);
-    c.line(CX + sx * (R - 4), CY - sy * (R - 4), CX + sx * R, CY - sy * R, 1, RIM);
+    c.line(CX + sx * (R - 4), CY - sy * (R - 4), CX + sx * R, CY - sy * R, 1, pal->rim);
   }
-  c.ring(CX, CY, R, 2, RIM);
+  c.ring(CX, CY, R, 2, pal->rim);
   char t[LINE];
   for (int i = 0; i < 4; i++) {
     static const int DX[4] = {0, 1, 0, -1}, DY[4] = {-1, 0, 1, 0};
     item(t, tr(T_COMPASS), i);
-    c.text(FONT_LABEL, int(CX) + DX[i] * 68, int(CY) + DY[i] * 68 + 4, t, i ? DIM : TEXT, Align::Center);
+    c.text(FONT_LABEL, int(CX) + DX[i] * 68, int(CY) + DY[i] * 68 + 4, t, i ? pal->dim : pal->text, Align::Center);
   }
   clock(t, s.now, false);
-  c.text(FONT_SMALL, 3, 12, t, DIM);
+  c.text(FONT_SMALL, 3, 12, t, pal->dim);
   if (s.sample) {
-    c.text(FONT_LABEL, 2, 167, tr(T_SAMPLE), YELLOW);
+    c.text(FONT_LABEL, 2, 167, tr(T_SAMPLE), pal->yellow);
   } else if (s.ok) {                                 // Alter der Bahndaten, mit ! wenn sie zu alt sind
     snprintf(t, sizeof t, "%d %s%s", ageDays(s), tr(T_DAY_UNIT), ageDays(s) >= OLD_DAYS ? " !" : "");
     c.text(FONT_LABEL, 3, 167, t, ageColor(s));
@@ -129,7 +141,7 @@ void View::radar(Canvas& c, const Snapshot& s, uint32_t ms) {
       sky(p.az[i], p.el[i], x1, y1);
       const double t0 = p.rise + d * (i - 1);
       const bool past = t0 + d <= s.now, vis = p.sight == Sight::Visible && t0 + d > p.visFrom && t0 < p.visTo;
-      const uint16_t col = vis ? YELLOW : p.sunlit[i] ? GREEN : BLUE;
+      const uint16_t col = vis ? pal->yellow : p.sunlit[i] ? pal->green : pal->blue;
       if (past) c.line(x0, y0, x1, y1, 2, col);
       else if (t0 < s.now) {                         // Abschnitt, in dem er gerade steht
         const float f = float((s.now - t0) / d);
@@ -141,37 +153,37 @@ void View::radar(Canvas& c, const Snapshot& s, uint32_t ms) {
     sky(p.az[Pass::POINTS - 3], p.el[Pass::POINTS - 3], bx, by);
     const float l = hypotf(x0 - bx, y0 - by), ux = l > 0 ? (x0 - bx) / l : 0, uy = l > 0 ? (y0 - by) / l : 0;
     c.triangle(x0, y0, x0 - ux * 7 - uy * 3.5f, y0 - uy * 7 + ux * 3.5f, x0 - ux * 7 + uy * 3.5f, y0 - uy * 7 - ux * 3.5f,
-               p.sight == Sight::Visible ? YELLOW : GREEN);
+               p.sight == Sight::Visible ? pal->yellow : pal->green);
   }
 
   if (!s.ok) return;
   float x, y;
   if (up(s)) {
-    const uint16_t col = visibleNow(s) ? YELLOW : s.look.sunlit ? GREEN : BLUE;
+    const uint16_t col = visibleNow(s) ? pal->yellow : s.look.sunlit ? pal->green : pal->blue;
     const float pulse = (ms % 1600) / 1600.0f;
     sky(s.look.az, s.look.el, x, y);
     c.ring(x, y, 4 + pulse * 9, 1.2f, col, 1 - pulse);
-    c.disc(x, y, 5.2f, BG);
-    c.disc(x, y, 3.8f, TEXT);
+    c.disc(x, y, 5.2f, pal->bg);
+    c.disc(x, y, 3.8f, pal->text);
     c.disc(x, y, 2.2f, col);
   } else {                                           // unter dem Horizont: nur die Richtung am Rand
     sky(s.look.az, 0, x, y);
-    c.disc(x, y, 3.5f, BG);
-    c.ring(x, y, 3, 1.2f, DIM);
+    c.disc(x, y, 3.5f, pal->bg);
+    c.ring(x, y, 3, 1.2f, pal->dim);
   }
 }
 
 void View::details(Canvas& c, const Snapshot& s, uint32_t ms) {
   constexpr int X = 181, X2 = 252, XR = 315;
-  c.rect(174, 0, W - 174, H, PANEL);
-  c.rect(174, 0, 1, H, GRID, 0.6f);
+  c.rect(174, 0, W - 174, H, pal->panel);
+  c.rect(174, 0, 1, H, pal->grid, 0.6f);
   char n[LINE];                                      // rechts oben: Platz in der Liste oder AUTO
   snprintf(n, sizeof n, "%d/%d", s.index + 1, s.count);
-  const int right = s.count > 1 ? c.text(FONT_LABEL, XR, 11, s.automatic ? tr(T_AUTO) : n, s.automatic ? GREEN : DIM, Align::Right) + 4 : 0;
+  const int right = s.count > 1 ? c.text(FONT_LABEL, XR, 11, s.automatic ? tr(T_AUTO) : n, s.automatic ? pal->green : pal->dim, Align::Right) + 4 : 0;
   const auto fits = [&](const Font& f) { return Canvas::width(f, s.name) <= XR - X - right; };
-  c.text(fits(FONT_TITLE) ? FONT_TITLE : fits(FONT_VALUE) ? FONT_VALUE : FONT_SMALL, X, 21, s.name, TEXT);
+  c.text(fits(FONT_TITLE) ? FONT_TITLE : fits(FONT_VALUE) ? FONT_VALUE : FONT_SMALL, X, 21, s.name, pal->text);
   if (!s.ok) {
-    c.text(FONT_SMALL, X, 38, tr(T_NO_DATA), YELLOW);
+    c.text(FONT_SMALL, X, 38, tr(T_NO_DATA), pal->yellow);
     return;
   }
 
@@ -179,69 +191,71 @@ void View::details(Canvas& c, const Snapshot& s, uint32_t ms) {
   const Text state = !up(s) ? T_BELOW : vis ? T_VISIBLE : s.look.el < VISIBLE_MIN_EL ? T_TOO_LOW
                    : s.sunEl > DARK_SUN_EL ? T_TOO_BRIGHT : !s.look.sunlit ? T_IN_SHADOW : T_FAINT;
   int x = X;
-  if (vis) { c.star(X + 6, 34, 6, YELLOW); x += 17; }
-  c.text(FONT_SMALL, x, 38, tr(state), vis ? YELLOW : DIM);
-  c.rect(X, 45, XR - X, 1, GRID, 0.6f);
+  if (vis) { c.star(X + 6, 34, 6, pal->yellow); x += 17; }
+  c.text(FONT_SMALL, x, 38, tr(state), vis ? pal->yellow : pal->dim);
+  c.rect(X, 45, XR - X, 1, pal->grid, 0.6f);
 
   char t[LINE], u[16];
   const auto cell = [&](int cx, int cy, Text label, const char* value, const char* unit) {
-    c.text(FONT_LABEL, cx, cy, tr(label), DIM);
-    const int w = c.text(FONT_VALUE, cx, cy + 16, value, TEXT);
-    if (unit[0]) c.text(FONT_SMALL, cx + w + 3, cy + 16, unit, DIM);
+    c.text(FONT_LABEL, cx, cy, tr(label), pal->dim);
+    const int w = c.text(FONT_VALUE, cx, cy + 16, value, pal->text);
+    if (unit[0]) c.text(FONT_SMALL, cx + w + 3, cy + 16, unit, pal->dim);
   };
   snprintf(t, sizeof t, "%.0f°", s.look.el);
   cell(X, 57, T_ALTITUDE, strcmp(t, "-0°") ? t : "0°", "");
   const float ax = X + Canvas::width(FONT_VALUE, t) + 8, ay = 67;
-  if (s.rising) c.triangle(ax - 4, ay + 3, ax + 4, ay + 3, ax, ay - 4, GREEN);
-  else          c.triangle(ax - 4, ay - 3, ax + 4, ay - 3, ax, ay + 4, DIM);
+  if (s.rising) c.triangle(ax - 4, ay + 3, ax + 4, ay + 3, ax, ay - 4, pal->green);
+  else          c.triangle(ax - 4, ay - 3, ax + 4, ay - 3, ax, ay + 4, pal->dim);
   snprintf(t, sizeof t, "%d°", int(s.look.az + 0.5f) % 360);
   compass(u, s.look.az);
   cell(X2, 57, T_DIRECTION, t, u);
-  number(t, lroundf(s.look.range), lang);
+  const float unit = miles ? 0.621371f : 1;
+  const long range = lroundf(s.look.range * unit);
+  number(t, range, lang);
   cell(X, 88, T_DISTANCE, t, "");
-  c.text(FONT_SMALL, X + Canvas::width(FONT_VALUE, t) + 3, 104, s.look.range < 9999.5f ? "km" : "", DIM);
-  number(t, lroundf(s.look.speed * 36) * 100, lang);   // auf 100 km/h gerundet
+  c.text(FONT_SMALL, X + Canvas::width(FONT_VALUE, t) + 3, 104, range < 10000 ? miles ? "mi" : "km" : "", pal->dim);
+  number(t, lroundf(s.look.speed * 36 * unit) * 100, lang);   // auf Hunderter gerundet
   cell(X2, 88, T_SPEED, t, "");
-  c.text(FONT_LABEL, XR, 88, "km/h", DIM, Align::Right);
-  c.rect(X, 113, XR - X, 1, GRID, 0.6f);
+  c.text(FONT_LABEL, XR, 88, miles ? "mph" : "km/h", pal->dim, Align::Right);
+  c.rect(X, 113, XR - X, 1, pal->grid, 0.6f);
 
   if (s.state == PassFinder::None || s.state == PassFinder::Running || s.state == PassFinder::Idle) {
-    c.text(FONT_SMALL, X, 134, none(s), DIM);
+    c.text(FONT_SMALL, X, 134, none(s), pal->dim);
     return;
   }
   const Pass& p = s.pass;
   const bool running = s.now >= p.rise, seen = p.sight == Sight::Visible;
   const bool warn = warning(s), blink = warn && ms % 1000 < 500;
-  c.text(FONT_LABEL, X, 126, tr(warn ? T_VISIBLE_IN : running ? T_SETS_IN : T_NEXT_PASS), DIM);
+  c.text(FONT_LABEL, X, 126, tr(warn ? T_VISIBLE_IN : running ? T_SETS_IN : T_NEXT_PASS), pal->dim);
   duration(t, countdown(s), tr(T_DAY_UNIT));
-  if (blink) c.rect(175, 130, W - 175, 21, YELLOW);
-  c.text(FONT_TITLE, X, 148, t, blink ? BG : seen ? YELLOW : TEXT);
+  if (blink) c.rect(175, 130, W - 175, 21, pal->yellow);
+  c.text(FONT_TITLE, X, 148, t, blink ? pal->bg : seen ? pal->yellow : pal->text);
   // Letzte Zeile: Beginn und größte Höhe, Stern bei sichtbarem Überflug
   char a[LINE], line[LINE + 32];
   clock(a, p.rise, false);
   snprintf(line, sizeof line, "%s · max. %.0f°", a, p.maxEl);
-  c.text(FONT_SMALL, X, 164, line, DIM);
-  if (seen) c.star(XR - 13, 159, 7, YELLOW);
+  c.text(FONT_SMALL, X, 164, line, pal->dim);
+  if (seen) c.star(XR - 13, 159, 7, pal->yellow);
 }
 
 // ---------------------------------------------------------------- Nächster Überflug
 
 void View::pass(Canvas& c, const Snapshot& s, uint32_t ms) {
-  c.rect(0, 0, W, H, PANEL);
+  c.rect(0, 0, W, H, pal->panel);
   char t[LINE], a[LINE], b[LINE], line[LINE * 3 + 8];
   clock(t, s.now, true);
-  c.text(FONT_SMALL, 310, 18, t, DIM, Align::Right);
-  int nx = 10 + c.text(Canvas::width(FONT_VALUE, s.name) <= 130 ? FONT_VALUE : FONT_SMALL, 10, 20, s.name, TEXT) + 8;
-  if (s.automatic) nx += c.text(FONT_LABEL, nx, 19, tr(T_AUTO), GREEN) + 8;
+  c.text(FONT_SMALL, 310, 18, t, pal->dim, Align::Right);
+  int nx = 10 + c.text(Canvas::width(FONT_VALUE, s.name) <= 130 ? FONT_VALUE : FONT_SMALL, 10, 20, s.name, pal->text) + 8;
+  if (s.automatic) nx += c.text(FONT_LABEL, nx, 19, tr(T_AUTO), pal->green) + 8;
   if (s.sample) {
-    c.text(FONT_LABEL, nx, 19, tr(T_SAMPLE), YELLOW);
+    c.text(FONT_LABEL, nx, 19, tr(T_SAMPLE), pal->yellow);
   } else if (s.ok) {
     snprintf(line, sizeof line, "%s %d %s", tr(T_AGE), ageDays(s), tr(T_DAY_UNIT));
     c.text(FONT_LABEL, nx, 19, line, ageColor(s));
   }
-  c.rect(10, 27, 300, 1, GRID, 0.6f);
+  c.rect(10, 27, 300, 1, pal->grid, 0.6f);
   if (!s.ok || s.state != PassFinder::Found) {
-    c.text(FONT_VALUE, 160, 92, !s.ok ? tr(T_NO_DATA) : none(s), DIM, Align::Center);
+    c.text(FONT_VALUE, 160, 92, !s.ok ? tr(T_NO_DATA) : none(s), pal->dim, Align::Center);
     return;
   }
 
@@ -260,31 +274,31 @@ void View::pass(Canvas& c, const Snapshot& s, uint32_t ms) {
     if (lang == DE) snprintf(line, sizeof line, "%s · %s %d.%d.", tr(T_NEXT_PASS), a, dd, mm);
     else snprintf(line, sizeof line, "%s · %s %d/%d", tr(T_NEXT_PASS), a, mm, dd);
   }
-  c.text(FONT_LABEL, 160, 40, line, DIM, Align::Center);
+  c.text(FONT_LABEL, 160, 40, line, pal->dim, Align::Center);
 
-  if (blink) c.rect(0, 45, W, 40, YELLOW);
+  if (blink) c.rect(0, 45, W, 40, pal->yellow);
   const double left = countdown(s);
   duration(t, left, tr(T_DAY_UNIT));
-  c.text(left < 86400 ? FONT_BIG : FONT_TITLE, 160, left < 86400 ? 80 : 73, t, blink ? BG : seen ? YELLOW : TEXT, Align::Center);
+  c.text(left < 86400 ? FONT_BIG : FONT_TITLE, 160, left < 86400 ? 80 : 73, t, blink ? pal->bg : seen ? pal->yellow : pal->text, Align::Center);
 
   const auto column = [&](int x, Text label, double when, float az, float el) {
-    c.text(FONT_LABEL, x, 98, tr(label), DIM, Align::Center);
+    c.text(FONT_LABEL, x, 98, tr(label), pal->dim, Align::Center);
     clock(a, when, true);
-    c.text(FONT_VALUE, x, 114, a, TEXT, Align::Center);
+    c.text(FONT_VALUE, x, 114, a, pal->text, Align::Center);
     compass(b, az);
     if (el > 0) snprintf(t, sizeof t, "%.0f° · %s", el, b);
     else snprintf(t, sizeof t, "%.0f° %s", az, b);
-    c.text(FONT_SMALL, x, 128, t, el > 0 ? GREEN : DIM, Align::Center);
+    c.text(FONT_SMALL, x, 128, t, el > 0 ? pal->green : pal->dim, Align::Center);
   };
   column(58, T_START, p.rise, p.riseAz, 0);
   column(160, T_PEAK, p.top, p.topAz, p.maxEl);
   column(262, T_END, p.set, p.setAz, 0);
 
   // Fußzeile: Sichtbarkeit und Dauer
-  c.rect(10, 137, 300, 24, seen ? YELLOW : GRID, seen ? 0.16f : 0.22f);
+  c.rect(10, 137, 300, 24, seen ? pal->yellow : pal->grid, seen ? 0.16f : 0.22f);
   int x = 18;
   if (seen) {
-    c.star(23, 149, 8, YELLOW);
+    c.star(23, 149, 8, pal->yellow);
     x = 36;
     clock(a, p.visFrom, true);
     clock(b, p.visTo, true);
@@ -292,8 +306,37 @@ void View::pass(Canvas& c, const Snapshot& s, uint32_t ms) {
   } else {
     snprintf(line, sizeof line, "%s", tr(p.sight == Sight::Low ? T_NOT_LOW : p.sight == Sight::Faint ? T_NOT_FAINT : p.sight == Sight::Shadow ? T_NOT_SHADOW : T_NOT_BRIGHT));
   }
-  c.text(FONT_SMALL, x, 153, line, seen ? YELLOW : DIM);
+  c.text(FONT_SMALL, x, 153, line, seen ? pal->yellow : pal->dim);
   duration(a, p.set - p.rise, tr(T_DAY_UNIT));
   snprintf(line, sizeof line, "%s %s", tr(T_DURATION), a);
-  c.text(FONT_SMALL, 304, 153, line, DIM, Align::Right);
+  c.text(FONT_SMALL, 304, 153, line, pal->dim, Align::Right);
+}
+
+// ---------------------------------------------------------------- WLAN-Info
+
+void View::renderInfo(const Snapshot& s, const NetInfo& n, uint16_t* px) {
+  Canvas c(px, W, H);
+  pick(s);
+  c.rect(0, 0, W, H, pal->panel);
+  c.text(FONT_VALUE, 10, 20, tr(T_TITLE), pal->text);
+  c.rect(10, 27, 300, 1, pal->grid, 0.6f);
+  int y = 45;
+  const auto row = [&](Text label, const char* value, uint16_t col) {
+    c.text(FONT_SMALL, 10, y, tr(label), pal->dim);
+    c.text(Canvas::width(FONT_VALUE, value) <= 205 ? FONT_VALUE : FONT_SMALL, 105, y, value, col);
+    y += n.online && n.ap ? 18 : 21;
+  };
+  if (n.online) {
+    row(T_HOME_NET, n.ssid, pal->green);
+    row(T_OPEN, n.host, pal->text);
+    row(T_OR, n.ip, pal->text);
+    y += 4;
+  }
+  if (n.ap) {
+    row(T_SETUP_NET, n.apName, pal->yellow);
+    row(T_PASSWORD, n.apPass[0] ? n.apPass : tr(T_NONE), pal->text);
+    row(T_OPEN, "192.168.4.1", pal->text);
+  }
+  if (!n.online && !n.ap) c.text(FONT_VALUE, 160, 92, tr(T_CONNECTING), pal->dim, Align::Center);
+  c.text(FONT_SMALL, 10, 162, tr(!n.online && n.ap ? T_HINT_SETUP : T_HINT_BACK), pal->dim);
 }

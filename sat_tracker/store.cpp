@@ -51,3 +51,19 @@ void store::save(const Planner& planner) {
   p.putBytes("plan", &planner.state, sizeof planner.state);
   p.end();
 }
+
+void store::load(Settings& s) {
+  Preferences p;
+  if (!p.begin(SPACE, true)) return;
+  s.load(p.getString("settings", "").c_str());
+  p.end();
+}
+
+void store::save(const Settings& s) {
+  char text[512];
+  s.save(text, sizeof text);
+  Preferences p;
+  if (!p.begin(SPACE)) return;
+  if (p.getString("settings", "") != text) p.putString("settings", text);
+  p.end();
+}

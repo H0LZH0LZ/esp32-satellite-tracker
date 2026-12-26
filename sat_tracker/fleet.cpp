@@ -48,6 +48,19 @@ bool Fleet::remove(uint32_t id) {
   return true;
 }
 
+void Fleet::setBright(int i, bool on) {
+  entries_[i].bright = on;
+  setup(i);
+}
+
+void Fleet::restorePresets() {
+  static Entry old[MAX];                  // zu groß für den Stack einer Task
+  const int n = count_;
+  for (int i = 0; i < n; i++) old[i] = entries_[i];
+  loadPresets();
+  for (int i = 0; i < n; i++) if (old[i].data.id && !old[i].sample) setData(old[i].data, false);
+}
+
 void Fleet::clear() { count_ = current_ = turn_ = 0; }
 
 bool Fleet::setData(const Elements& data, bool sample) {

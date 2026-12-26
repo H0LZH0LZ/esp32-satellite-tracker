@@ -2,10 +2,13 @@
 #pragma once
 #include <stdint.h>
 
-#define FIRMWARE_VERSION "0.2.0"
+#define FIRMWARE_VERSION "0.3.0"
+
+static constexpr const char* AP_NAME  = "Satelliten-Tracker";   // Setup-WLAN
+static constexpr const char* HOSTNAME = "satellite-tracker";    // http://satellite-tracker.local
+static constexpr uint32_t INFO_MS = 30000;               // WLAN-Info auf dem Display
 
 static constexpr uint32_t FRAME_MS = 40;                 // 25 Bilder/s
-static constexpr const char* TIMEZONE = "CET-1CEST,M3.5.0,M10.5.0/3";   // Mitteleuropa mit Sommerzeit
 
 // Tasten, Zeiten in ms
 static constexpr uint32_t BTN_DEBOUNCE_MS  = 30;

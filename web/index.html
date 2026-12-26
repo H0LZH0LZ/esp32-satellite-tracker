@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<!--
+  Webseite des Geräts. Quelle für sat_tracker/webpage.h (liefert das Gerät aus) und für die Demo
+  (dieselbe Seite plus web/demo.js); beides baut tools/build_pages.py. Schnittstelle: sat_tracker/web.h
+  Gestaltung, Menü und WLAN-Teil aus esp32-DigitalRain-Matrix (MIT).
+-->
+<html lang="de"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="format-detection" content="telephone=no">
+<title>Satelliten-Tracker</title>
+<!--META-->
+<script>/* Hell/Dunkel wie die Projektseite (gleicher Schlüssel), sonst nach Systemeinstellung */
+function thm(t){var d=document.documentElement;t==="light"||t==="dark"?d.setAttribute("data-theme",t):d.removeAttribute("data-theme")}
+try{thm(localStorage.getItem("satellite.theme"));if(localStorage.getItem("satellite.navoff")==="1")document.documentElement.classList.add("navoff")}catch(e){}</script>
+<style>
+@font-face{font-family:'Raleway';src:url(font.woff2) format('woff2');font-weight:100 900;font-display:swap}
+:root{color-scheme:light dark;--rad:4px;--bg:#f2f2f5;--card:#fff;--card2:#f2f2f5;--fg:#000;--mute:#38383d;--line:#e3e3e8;--hov:#e9e9ee;
+ --acc:#0b7434;--accfg:#fff;--ok:#1e7e34;--warn:#c2410c;--err:#c62828;
+ --sans:'Raleway',system-ui,-apple-system,Segoe UI,Roboto,sans-serif;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark;--bg:#000;--card:#1c1c1e;--card2:#000;--fg:#fff;--mute:#d0d0d6;--line:#2c2c2e;--hov:#2c2c2e;--acc:#2fe070;--accfg:#000;--ok:#30d158;--warn:#ff9f0a;--err:#ff6b6b}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#000;--card:#1c1c1e;--card2:#000;--fg:#fff;--mute:#d0d0d6;--line:#2c2c2e;--hov:#2c2c2e;--acc:#2fe070;--accfg:#000;--ok:#30d158;--warn:#ff9f0a;--err:#ff6b6b}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{background:var(--card)}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--fg);font:300 16px/1.45 var(--sans);letter-spacing:.01em;
+ font-variant-numeric:lining-nums;-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%;
+ padding:0 env(safe-area-inset-right,0) env(safe-area-inset-bottom,0) env(safe-area-inset-left,0)}
+input,button,select{font-family:inherit;font-variant-numeric:inherit;letter-spacing:inherit;color:inherit}
+b,strong{font-weight:600}
+a{color:inherit}
+:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+h1{position:sticky;top:0;z-index:40;display:flex;align-items:center;gap:12px;height:64px;margin:0;padding:env(safe-area-inset-top,0) 16px 0 10px;
+ background:var(--card);border-bottom:1px solid var(--line);font-size:17px;font-weight:600}
+h1 .tag{font-size:12px;font-weight:600;padding:2px 7px;border-radius:var(--rad);background:var(--acc);color:var(--accfg)}
+h1 .tag:empty{display:none}
+main{max-width:680px;margin:0 auto;padding:8px 16px 16px}
+h2{font-size:18px;font-weight:700;margin:24px 0 8px;scroll-margin-top:72px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--rad);padding:2px 16px 16px}
+label,.lbl{display:block;margin:14px 0 6px;font-size:14px;color:var(--mute)}
+input[type=text],input[type=password],input[type=number]{width:100%;min-height:44px;padding:10px 12px;font-size:17px;font-weight:400;
+ border:1px solid var(--line);border-bottom-color:var(--mute);border-radius:var(--rad);background:var(--card2)}
+input:focus{outline:2px solid var(--acc);outline-offset:-1px}
+input[type=range]{width:100%;height:28px;margin:0;accent-color:var(--acc)}
+input[type=checkbox]{accent-color:var(--acc);width:20px;height:20px;margin:0;flex:none}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end}.row>div{flex:1;min-width:130px}
+button{display:block;width:100%;min-height:44px;margin-top:16px;padding:10px 16px;font-size:16px;font-weight:600;
+ border:1px solid transparent;border-radius:var(--rad);background:var(--acc);color:var(--accfg);cursor:pointer}
+button:hover{filter:brightness(1.08)}
+button.sec{background:var(--card2);color:var(--fg);border-color:var(--line)}button.sec:hover{background:var(--hov);filter:none}
+.btns{display:flex;gap:8px;flex-wrap:wrap}.btns button{flex:1;min-width:120px;width:auto}
+.seg{display:flex;border:1px solid var(--line);border-radius:var(--rad);overflow:hidden;background:var(--card2)}
+.seg input{position:absolute;opacity:0;pointer-events:none}
+.seg label{flex:1;display:flex;align-items:center;justify-content:center;text-align:center;min-height:44px;margin:0;padding:4px 6px;font-size:15px;color:var(--fg);cursor:pointer}
+.seg label+input+label{border-left:1px solid var(--line)}.seg input:checked+label{background:var(--acc);color:var(--accfg);font-weight:600}
+.seg label{flex-direction:column}.seg label small{display:block;margin:2px 0 0;font-size:13px;font-weight:400;color:inherit;opacity:.8}
+.seg input:focus-visible+label{outline:2px solid var(--acc);outline-offset:-2px}
+.rng{display:flex;align-items:center;gap:12px}.rng input{flex:1;min-width:0}
+.val{flex:none;min-width:2.6em;text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
+.chk{display:flex;align-items:center;gap:10px;min-height:44px;margin-top:8px}.chk label{margin:0;font-size:16px;color:var(--fg)}
+small,.hint{display:block;margin-top:8px;font-size:14px;line-height:1.4;color:var(--mute)}
+.inl{display:flex;gap:8px}.inl input{flex:1;min-width:0}.inl button{width:auto;margin:0;flex:none}
+/* WLAN-Listen: gespeicherte Netze und Netzsuche */
+.list{list-style:none;margin:8px 0 0;padding:0;border:1px solid var(--line);border-radius:var(--rad);background:var(--card2)}.list:empty{display:none}
+.list li{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px;padding:4px 12px;border-bottom:1px solid var(--line)}.list li:last-child{border-bottom:0}
+.list li>span:first-child{min-width:0;overflow-wrap:anywhere}.list li.cur>span:first-child{font-weight:600}
+.list li button{width:auto;margin:0;min-height:44px;padding:0 12px;flex:none}.list li.msg{color:var(--mute)}
+.list li.tap{cursor:pointer}.list li.tap:hover,.list li.tap:focus{background:var(--hov);outline:none}
+.list .bars{flex:none;color:var(--mute);font-size:13px;font-variant-numeric:tabular-nums}
+small.first{margin:0 0 4px}
+/* Zugangsdaten: gespeicherte nie anzeigen, nur den Zustand */
+.key .st{font-weight:600}.key .st.on{color:var(--ok)}
+.key .inl button{min-width:96px}
+/* Status: Zeile mit Beschreibung links, Wert rechts */
+.srow{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+.srow:last-child{border-bottom:0}
+.srow .k{flex:1;min-width:0}.srow .k small{margin-top:2px;font-size:13px}
+.srow .v{flex:none;max-width:55%;text-align:right;font-weight:600;font-variant-numeric:tabular-nums;word-break:break-word}
+.v.ok{color:var(--ok)}.v.warn{color:var(--warn)}.v.err{color:var(--err)}
+#msg{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:30;max-width:calc(100% - 32px);margin:0;padding:8px 14px;
+ transform:translateX(-50%);background:var(--card);border:1px solid var(--line);border-radius:var(--rad);box-shadow:0 2px 10px rgba(0,0,0,.18);
+ font-size:15px;color:var(--ok);pointer-events:none;transition:opacity .3s}
+#msg.err{color:var(--err)}#msg.gone{opacity:0}#msg:empty{display:none}
+footer{text-align:center;font-size:12px;color:var(--mute);opacity:.7;padding:8px 16px 24px}
+#prog{position:fixed;top:0;left:0;right:0;z-index:50;height:3px;background:var(--acc);transform:scaleX(0);transform-origin:left;pointer-events:none}
+/* Menü: schmal als Schublade, ab 1100 px fest links */
+#menuBtn{width:44px;min-height:44px;height:44px;margin:0;padding:0;border:0;background:transparent;color:var(--fg);font-size:22px;font-weight:400;flex:none}
+#menuBtn:hover{background:var(--hov);filter:none}#menuBtn .x{display:none}
+#nav{position:fixed;top:0;bottom:0;left:0;z-index:34;width:min(78vw,280px);padding:76px 12px 24px;background:var(--card);
+ border-right:1px solid var(--line);overflow-y:auto;overscroll-behavior:contain;transform:translateX(-105%);visibility:hidden;transition:transform .25s,visibility .25s}
+html.navopen #nav{transform:none;visibility:visible}html.navopen #menuBtn .m{display:none}html.navopen #menuBtn .x{display:inline}
+#shade{position:fixed;inset:0;z-index:33;background:rgba(0,0,0,.35);opacity:0;visibility:hidden;transition:opacity .25s,visibility .25s}
+html.navopen #shade{opacity:1;visibility:visible}
+#nav label{margin:0 0 12px;font-size:13px}
+#nav select{display:block;width:100%;min-height:44px;margin-top:4px;padding:0 10px;font:inherit;font-size:16px;color:var(--fg);
+ background:var(--card2);border:1px solid var(--line);border-radius:var(--rad)}
+#nav h3{margin:18px 0 6px;padding-top:14px;border-top:1px solid var(--line);font-size:13px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
+#nav a{display:flex;align-items:center;min-height:44px;padding:6px 10px;border-radius:var(--rad);color:var(--fg);text-decoration:none}
+#nav a:hover{background:var(--hov)}#nav a.cur{background:var(--hov);font-weight:600}
+@media(min-width:1100px){#nav{top:64px;width:280px;padding-top:16px;z-index:20;transform:none;visibility:visible}
+ .navoff #nav{transform:translateX(-105%);visibility:hidden}#shade{display:none}
+ main{margin-left:calc(280px + max(0px,(100vw - 960px) / 2))}footer{margin-left:280px}main,footer{transition:margin-left .25s}
+ .navoff main{margin-left:auto}.navoff footer{margin-left:0}}
+/* Abschnitte auf- und zuklappen */
+h2.coll{position:relative;display:flex;align-items:center;min-height:52px;margin:12px 0 4px;padding-right:44px;cursor:pointer;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+h2.coll::before{content:'';position:absolute;right:0;top:50%;transform:translateY(-50%);width:32px;height:32px;border:1px solid var(--line);border-radius:var(--rad);background:var(--card)}
+h2.coll:hover::before{background:var(--hov)}
+h2.coll::after{content:'';position:absolute;top:calc(50% - 10px);right:6px;width:20px;height:20px;background:var(--acc);transition:transform .2s;
+ -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 9l7 7 7-7'/%3E%3C/svg%3E") center/contain no-repeat;
+ mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 9l7 7 7-7'/%3E%3C/svg%3E") center/contain no-repeat}
+h2.coll[aria-expanded=true]::after{transform:rotate(180deg)}
+h2.coll[aria-expanded=false]+*{display:none}
+/* Display: ab 900 px beim Scrollen mitlaufend */
+.pcb{margin:8px 0 0;padding:10px;background:#0c0c0e;border-radius:12px;box-shadow:inset 0 0 0 1px #2a2a2e}
+#lcd{display:block;width:100%;aspect-ratio:320/170;background:#000;border-radius:3px}
+.keys{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.keys button{margin:0;background:#26262b;color:#fff;border-color:#45454c;line-height:1.25;touch-action:manipulation;-webkit-user-select:none;user-select:none}
+.keys small{margin:2px 0 0;font-size:13px;font-weight:400;color:#c9c9d0}
+.cap{text-align:center}
+select.f{display:block;width:100%;min-height:44px;padding:0 10px;font-size:17px;background:var(--card2);border:1px solid var(--line);border-bottom-color:var(--mute);border-radius:var(--rad)}
+.seg label{font-size:15px}
+dialog{max-width:min(420px,calc(100% - 32px));padding:18px;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:8px}dialog p{margin:0}dialog::backdrop{background:rgba(0,0,0,.5)}
+/* Satelliten */
+.sat{border-bottom:1px solid var(--line);padding:12px 0}.sat:last-child{border-bottom:0}
+.sat .top{display:flex;align-items:center;gap:8px}
+.sat .pick{flex:1;min-width:0;margin:0;text-align:left;background:transparent;color:var(--fg);border-color:transparent;padding:4px 8px;font-size:17px}
+.sat .pick:hover{background:var(--hov);filter:none}.sat.cur .pick{background:var(--acc);color:var(--accfg)}
+.sat .pick small{display:inline;margin:0 0 0 8px;font-size:13px;font-weight:400;color:inherit;opacity:.8}
+.sat .del{flex:none;width:auto;margin:0;font-weight:400}
+.sat p{margin:6px 8px 0;font-size:15px}.sat .star{color:var(--warn);font-weight:600}.sat .old{color:var(--warn)}
+.sat .chk{margin:0 8px}.sat .chk label{font-size:15px}
+.log{list-style:none;height:min(50vh,340px);overflow-y:auto;margin:12px 0 0;padding:6px 12px;border:1px solid var(--line);border-radius:var(--rad);background:var(--card2);font-size:14px}
+.log li{padding:4px 0;overflow-wrap:anywhere}.log time{color:var(--mute);margin-right:8px;font-variant-numeric:tabular-nums}
+.demo{margin:12px 0 0;padding:10px 12px;border-left:3px solid var(--acc);border-radius:var(--rad);background:var(--card);font-size:14px}
+@media(min-width:900px){main{max-width:1040px;display:grid;grid-template-columns:minmax(0,1fr) 420px;column-gap:28px;align-items:start}
+ .side{grid-column:2;grid-row:1;position:sticky;top:72px}.body{grid-column:1;grid-row:1}#lcd{image-rendering:pixelated}}
+@media(min-width:1100px){main{margin-left:calc(280px + max(0px,(100vw - 1320px) / 2))}}
+</style></head><body>
+<div id="prog"></div>
+<h1><button type="button" id="menuBtn" aria-controls="nav" aria-expanded="false" aria-label="Menü / Menu"><span class="m">☰</span><span class="x">✕</span></button><span data-i="title">Satelliten-Tracker</span><span class="tag" id="mode"></span></h1>
+<nav id="nav" aria-hidden="true" aria-label="Menü / Menu">
+<label>Sprache / Language<select id="langSel"><option value="de">Deutsch</option><option value="en">English</option></select></label>
+<label><span data-i="appear">Darstellung dieser Seite</span><select id="themeSel"><option value="auto">Automatisch</option><option value="light">Hell</option><option value="dark">Dunkel</option></select></label>
+<h3 data-i="secs">Abschnitte</h3>
+<a href="#s_sat" data-i="sat">Satelliten</a><a href="#s_loc" data-i="loc">Standort</a><a href="#s_pass" data-i="pass">Überflüge</a><a href="#s_disp" data-i="disp">Anzeige</a><a href="#s_wifi" data-i="wifi">WLAN</a><a href="#s_status">Status</a><a href="#s_log" data-i="log">Protokoll</a><a href="#s_reset" data-i="reset">Zurücksetzen</a>
+<h3 data-i="help">Hilfe</h3>
+<a id="proj" href="https://h0lzh0lz.github.io/esp32-satellite-tracker/" target="_blank" rel="noopener" data-i="proj">Projektseite ↗</a>
+</nav>
+<div id="shade"></div>
+<main>
+<div class="side">
+<div class="pcb"><canvas id="lcd" width="320" height="170" role="img" aria-label="Display"></canvas>
+<div class="keys"><button type="button" id="boot">BOOT<small data-i="k_boot">nächster Satellit</small></button><button type="button" id="key">KEY<small data-i="k_key">Ansicht · lang: Auto</small></button></div></div>
+<small class="cap" id="cap" data-i="cap">Live-Bild vom Gerät</small>
+<!--DEMO-->
+</div>
+<div class="body">
+<h2 id="s_sat" data-i="sat">Satelliten</h2>
+<section class="card">
+<div class="chk"><input type="checkbox" id="auto"><label for="auto" data-i="auto">Auto-Modus: immer den nächsten Überflug zeigen</label></div>
+<div id="sats"></div>
+<form id="f_sat" autocomplete="off">
+<label for="satid" data-i="satid">Weiteren Satelliten hinzufügen: Katalognummer (NORAD)</label>
+<div class="inl"><input type="text" id="satid" inputmode="numeric" pattern="[0-9]{1,9}" maxlength="9" required><button type="submit" data-i="add">Hinzufügen</button></div>
+<small><span data-i="h_satid">Die Nummer findest du über die Suche bei</span> <a href="https://celestrak.org/satcat/search.php" target="_blank" rel="noopener">CelesTrak ↗</a></small>
+</form>
+</section>
+
+<h2 id="s_loc" data-i="loc">Standort</h2>
+<section class="card">
+<p id="place"></p>
+<form id="f_geo" autocomplete="off">
+<label for="geo" data-i="geo">Ort suchen</label>
+<div class="inl"><input type="text" id="geo" maxlength="60" required><button type="submit" data-i="search">Suchen</button></div>
+<ul class="list" id="geoList"></ul>
+<small data-i="h_geo">Dein Browser fragt dafür Open-Meteo und braucht Internet. Im Setup-WLAN bitte Koordinaten eintragen.</small>
+</form>
+<form id="f_loc" autocomplete="off">
+<div class="row"><div><label for="lat" data-i="lat">Breite (Süd negativ)</label><input type="text" inputmode="text" id="lat" required></div>
+<div><label for="lon" data-i="lon">Länge (West negativ)</label><input type="text" inputmode="text" id="lon" required></div>
+<div><label for="alt" data-i="alt">Höhe in Metern</label><input type="text" inputmode="text" id="alt" required></div></div>
+<button type="submit" data-i="saveloc">Koordinaten speichern</button>
+</form>
+<label for="zone" data-i="zone">Zeitzone</label>
+<select class="f" id="zone"></select>
+</section>
+
+<h2 id="s_pass" data-i="pass">Überflüge</h2>
+<section class="card">
+<label for="minel" data-i="minel">Mindesthöhe über dem Horizont</label>
+<div class="rng"><input type="range" id="minel" min="0" max="80" step="5"><span class="val" id="v_minel"></span></div>
+<small data-i="h_minel">Überflüge, die nicht so hoch steigen, werden ausgelassen.</small>
+<div class="chk"><input type="checkbox" id="only"><label for="only" data-i="only">Nur sichtbare Überflüge</label></div>
+<small data-i="h_only">Sichtbar heißt: Der Satellit ist hell genug, steht in der Sonne und mindestens 10° hoch, und der Himmel ist dunkel.</small>
+<label for="warn" data-i="warn">Vorher blinken</label>
+<div class="rng"><input type="range" id="warn" min="0" max="30"><span class="val" id="v_warn"></span></div>
+<small data-i="h_warn">So lange vor einem sichtbaren Überflug blinkt der Countdown.</small>
+</section>
+
+<h2 id="s_disp" data-i="disp">Anzeige</h2>
+<section class="card">
+<span class="lbl" data-i="theme">Farben</span>
+<div class="seg" id="theme"><input type="radio" name="theme" id="t0" value="0"><label for="t0" data-i="t0">Dunkel</label><input type="radio" name="theme" id="t1" value="1"><label for="t1" data-i="t1">Hell</label><input type="radio" name="theme" id="t2" value="2"><label for="t2" data-i="t2">Automatisch</label></div>
+<small data-i="h_theme">Automatisch: hell, solange an deinem Standort die Sonne scheint.</small>
+<div class="chk"><input type="checkbox" id="red"><label for="red" data-i="red">Rotlicht für draußen</label></div>
+<small data-i="h_red">Schont die an die Dunkelheit gewöhnten Augen. Am Gerät: KEY 2 Sekunden halten.</small>
+<label for="light" data-i="light">Helligkeit</label>
+<div class="rng"><input type="range" id="light" min="5" max="100" step="5"><span class="val" id="v_light"></span></div>
+<span class="lbl" data-i="units">Einheiten</span>
+<div class="seg" id="miles"><input type="radio" name="miles" id="m0" value="0"><label for="m0" data-i="m0">Kilometer</label><input type="radio" name="miles" id="m1" value="1"><label for="m1" data-i="m1">Meilen</label></div>
+<div class="chk"><input type="checkbox" id="flip"><label for="flip" data-i="flip">Bild um 180° drehen</label></div>
+</section>
+
+<h2 id="s_wifi" data-i="wifi">WLAN</h2>
+<section class="card">
+<small data-i="h_wifi">Trage hier dein WLAN ein, dann erreichst du diese Seite im Heimnetz unter http://satellite-tracker.local, und das Gerät lädt Uhrzeit und Bahndaten.</small>
+<label data-i="nets">Gespeicherte Netze</label>
+<ul class="list" id="nets"></ul>
+<button type="button" class="sec" id="scanBtn"></button>
+<ul class="list" id="scanList"></ul>
+<form id="f_net" autocomplete="off">
+<label for="ssid" data-i="ssid">Netzwerkname (SSID)</label>
+<input type="text" id="ssid" maxlength="32" autocapitalize="none" autocorrect="off" spellcheck="false" required>
+<label for="npw" data-i="npw">Passwort</label>
+<input id="npw" type="password" maxlength="63" autocapitalize="none" autocorrect="off" spellcheck="false">
+<small data-i="h_npw">Für offene Netze leer lassen. Bis zu 8 Netze, das Gerät nimmt das stärkste.</small>
+<button type="submit" data-i="netsave">Netz speichern und verbinden</button>
+</form>
+<form id="f_ap" autocomplete="off">
+<label for="appw"><span data-i="appw">Passwort des Setup-WLANs</span> – <b id="apst"></b></label>
+<div class="inl"><input type="password" id="appw" autocomplete="new-password" maxlength="63"><button type="submit" class="sec" data-i="save">Speichern</button></div>
+<small data-i="h_appw">8–63 Zeichen, leer speichern = offen. Gilt ab dem nächsten Öffnen. Vergessen? BOOT lang drücken, das Display zeigt es an.</small>
+</form>
+</section>
+
+<h2 id="s_status">Status</h2>
+<section class="card" id="status"><div class="srow"><div class="k" data-i="loading">Wird geladen …</div></div></section>
+
+<h2 id="s_log" data-i="log">Protokoll</h2>
+<section class="card"><ol class="log" id="logList" tabindex="0"></ol></section>
+
+<h2 id="s_reset" data-i="reset">Zurücksetzen</h2>
+<section class="card">
+<small data-i="h_reset">Das WLAN bleibt in beiden Fällen gespeichert.</small>
+<div class="btns"><button type="button" class="sec" id="rstSet" data-i="rstset">Einstellungen auf Standard</button><button type="button" class="sec" id="rstSat" data-i="rstsat">Satellitenliste auf Vorauswahl</button></div>
+</section>
+</div>
+<div id="msg"></div>
+</main>
+<footer>© Christian Holz</footer>
+<script>/*ZONES*/</script>
+<script>/*DEMOJS*/</script>
+<script>
+// Texte: Deutsch steht im HTML, Englisch kommt aus EN (Schlüssel = data-i).
+const EN={title:'Satellite tracker',appear:'Appearance of this page',secs:'Sections',help:'Help',proj:'Project page ↗',
+sat:'Satellites',loc:'Location',pass:'Passes',disp:'Display',wifi:'Wi-Fi',log:'Log',reset:'Reset',
+k_boot:'next satellite',k_key:'view · hold: auto',cap:'Live picture from the device',
+auto:'Auto mode: always show the next pass',satid:'Add another satellite: catalogue number (NORAD)',add:'Add',h_satid:'Find the number with the search at',
+geo:'Search for a place',search:'Search',h_geo:'Your browser asks Open-Meteo for this and needs internet access. In the setup Wi-Fi please enter coordinates.',
+lat:'Latitude (south negative)',lon:'Longitude (west negative)',alt:'Elevation in metres',saveloc:'Save coordinates',zone:'Time zone',
+minel:'Minimum elevation above the horizon',h_minel:'Passes that do not climb this high are skipped.',only:'Visible passes only',
+h_only:'Visible means the satellite is bright enough, in sunlight and at least 10° high while the sky is dark.',warn:'Blink beforehand',h_warn:'The countdown blinks for this long before a visible pass.',
+theme:'Colours',t0:'Dark',t1:'Light',t2:'Automatic',h_theme:'Automatic: light while the sun is up at your location.',red:'Red light for outdoors',h_red:'Protects eyes that have adapted to the dark. On the device: hold KEY for 2 seconds.',
+light:'Brightness',units:'Units',m0:'Kilometres',m1:'Miles',flip:'Rotate the picture by 180°',
+h_wifi:'Enter your Wi-Fi here to reach this page in your home network at http://satellite-tracker.local and to let the device load time and orbit data.',
+nets:'Saved networks',ssid:'Network name (SSID)',npw:'Password',h_npw:'Leave empty for open networks. Up to 8 networks, the device picks the strongest.',netsave:'Save network and connect',
+appw:'Password of the setup Wi-Fi',save:'Save',h_appw:'8–63 characters, save empty = open. Takes effect the next time it opens. Forgotten? Hold BOOT, the display shows it.',
+loading:'Loading …',h_reset:'The Wi-Fi stays saved in both cases.',rstset:'Settings to defaults',rstsat:'Satellite list to preset',
+demo:'<b>Demo:</b> This is the page your device serves. Everything here is simulated and runs on real orbit data from 23 to 25 December 2026.',d_time:'Demo time',d_next:'To the next pass',d_vis:'To the next visible one'};
+const $=id=>document.getElementById(id),doc=document.documentElement;
+let lang='de',langFix=false;   // langFix: hier schon gewählt; sonst gilt die Sprache des Geräts
+const T=(de,en)=>lang==='en'?en:de;
+const langSel=$('langSel'),themeSel=$('themeSel'),nav=$('nav'),menuBtn=$('menuBtn');
+// ---- Menü ----
+const wide=matchMedia('(min-width:1100px)'),isWide=()=>wide.matches;
+function navState(){const o=isWide()?!doc.classList.contains('navoff'):doc.classList.contains('navopen');menuBtn.setAttribute('aria-expanded',o);nav.setAttribute('aria-hidden',!o)}
+function closeNav(back){doc.classList.remove('navopen');navState();if(back)menuBtn.focus()}
+menuBtn.addEventListener('click',()=>{if(isWide()){const off=doc.classList.toggle('navoff');try{localStorage.setItem('satellite.navoff',off?'1':'0')}catch(e){}navState()}
+ else if(doc.classList.contains('navopen'))closeNav(false);else{doc.classList.add('navopen');navState();setTimeout(()=>langSel.focus(),50)}});
+$('shade').addEventListener('click',()=>closeNav(true));
+addEventListener('keydown',e=>{if(e.key==='Escape'&&doc.classList.contains('navopen'))closeNav(true)});
+wide.addEventListener('change',()=>{doc.classList.remove('navopen');navState()});
+// ---- Abschnitte auf-/zuklappen ----
+const hs=[...document.querySelectorAll('main h2')];
+function tog(h,o){h.setAttribute('aria-expanded',o===undefined?h.getAttribute('aria-expanded')!=='true':o);}
+hs.forEach(h=>{if(h.dataset.i){const t=document.createElement('span');t.dataset.i=h.dataset.i;t.innerHTML=h.innerHTML;h.textContent='';h.appendChild(t);h.removeAttribute('data-i')}
+ h.classList.add('coll');h.tabIndex=0;h.setAttribute('role','button');h.setAttribute('aria-expanded','true');
+ h.addEventListener('click',()=>tog(h));h.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();tog(h)}})});
+let hold=null;
+nav.addEventListener('click',e=>{const a=e.target.closest('a[href^="#"]');if(!a)return;e.preventDefault();const t=$(a.getAttribute('href').slice(1));
+ tog(t,true);t.scrollIntoView({behavior:'smooth',block:'start'});if(!isWide())closeNav(false);hold=a;mark(a);setTimeout(()=>{hold=null;spy()},800)});
+function mark(a){nav.querySelectorAll('a[href^="#"]').forEach(x=>x.classList.toggle('cur',x===a))}
+function spy(){const se=document.scrollingElement,m=se.scrollHeight-se.clientHeight;$('prog').style.transform='scaleX('+(m>0?Math.min(1,se.scrollTop/m):0)+')';
+ if(hold)return;const as=[...nav.querySelectorAll('a[href^="#"]')];let cur=as[0];as.forEach(a=>{if($(a.getAttribute('href').slice(1)).getBoundingClientRect().top<=140)cur=a});
+ if(se.scrollTop>=m-2)cur=as[as.length-1];mark(cur)}
+addEventListener('scroll',spy,{passive:true});addEventListener('resize',spy);navState();
+// ---- Meldung unten ----
+let msgT=null;
+function note(ok,t){const m=$('msg');m.classList.toggle('err',!ok);m.textContent=t;m.classList.remove('gone');clearTimeout(msgT);
+ msgT=setTimeout(()=>{m.classList.add('gone');msgT=setTimeout(()=>{m.textContent=''},300)},ok?2000:5000)}
+// ---- Sprache ----
+try{const l=localStorage.getItem('satellite.lang');const f=new URLSearchParams(location.search).get('lang');langFix=true;if(f==='de'||f==='en')lang=f;else if(l==='de'||l==='en')lang=l;else{langFix=false; if(!/^de/i.test(navigator.language||'de'))lang='en'}}catch(e){}
+function setLang(l,keep){lang=l==='en'?'en':'de';doc.lang=lang;if(!keep)try{localStorage.setItem('satellite.lang',lang)}catch(e){}
+ document.querySelectorAll('[data-i]').forEach(e=>{if(e._de===undefined)e._de=e.innerHTML;e.innerHTML=lang==='en'&&EN[e.dataset.i]!==undefined?EN[e.dataset.i]:e._de});
+ document.querySelectorAll('[data-p]').forEach(e=>{if(e._de===undefined)e._de=e.placeholder;e.placeholder=lang==='en'?EN[e.dataset.p]:e._de});
+ $('proj').href='https://h0lzh0lz.github.io/esp32-satellite-tracker/'+(lang==='en'?'?lang=en':'');
+ langSel.value=lang;const o=themeSel.options;o[0].text=T('Automatisch','Automatic');o[1].text=T('Hell','Light');o[2].text=T('Dunkel','Dark');
+ zoneList();if(cfg)show(cfg);if(sats)showSats();if(st)status(st);scanText();logText()}
+langSel.addEventListener('change',()=>{langFix=true;setLang(langSel.value);send({lang},true)});
+function thmSel(){let t='auto';try{t=localStorage.getItem('satellite.theme')||'auto'}catch(e){}themeSel.value=t==='light'||t==='dark'?t:'auto'}
+themeSel.addEventListener('change',()=>{thm(themeSel.value);try{localStorage.setItem('satellite.theme',themeSel.value)}catch(e){}});
+thmSel();
+addEventListener('storage',e=>{if(e.key==='satellite.theme'){thm(e.newValue);thmSel()}});
+// ---- Live-Bild ----
+let cfg=null,st=null,sats=null,seen=true;
+const ctx=$('lcd').getContext('2d'),img=ctx.createImageData(320,170),px=new Uint32Array(img.data.buffer);
+function unpack(b){for(let i=0,o=0;i+2<b.length;i+=3){const v=b[i+1]|b[i+2]<<8,r=v>>11,g=v>>5&63,l=v&31,c=(0xff000000|(l<<3|l>>2)<<16|(g<<2|g>>4)<<8|(r<<3|r>>2))>>>0;px.fill(c,o,o+=b[i])}ctx.putImageData(img,0,0)}
+async function live(){let wait=700;
+ if(seen&&!document.hidden)try{const r=await fetch('/api/frame');if(!r.ok)throw 0;unpack(new Uint8Array(await r.arrayBuffer()))}catch(e){wait=3000}
+ setTimeout(live,wait)}
+if(window.IntersectionObserver)new IntersectionObserver(e=>{seen=e[e.length-1].isIntersecting}).observe($('lcd'));
+const quiet=(u,d)=>fetch(u,{method:'POST',body:new URLSearchParams(d)}).catch(()=>note(false,T('Keine Antwort vom Gerät','No answer from the device')));
+function pressable(b,k,l){let t=0,long=false;b.addEventListener('pointerdown',()=>{long=false;clearTimeout(t);t=setTimeout(()=>{long=true;press(l)},700)});
+ ['pointerup','pointerleave','pointercancel'].forEach(e=>b.addEventListener(e,()=>clearTimeout(t)));b.addEventListener('contextmenu',e=>e.preventDefault());
+ b.addEventListener('click',()=>{if(!long)press(k);long=false})}
+function press(k){quiet('/api/key',{k}).then(()=>setTimeout(()=>{loadSats();load()},400))}
+pressable($('boot'),'boot','bootlong');pressable($('key'),'key','keylong');
+// ---- Einstellungen ----
+const zones=Object.entries(window.ZONES).flatMap(([rule,names])=>names.split(' ').map(n=>[n,rule])).sort((a,b)=>a[0]<b[0]?-1:1),zoneRule=Object.fromEntries(zones);
+function zoneList(){if(!$('zone').options.length)$('zone').append(...zones.map(z=>new Option(z[0].replace(/_/g,' '),z[0])))}
+const num=(v,d)=>v.toFixed(d).replace('.',lang==='de'?',':'.').replace('-','−'),busyEl=e=>document.activeElement===e;
+const unit={minel:v=>v+'°',warn:v=>+v?v+' min':T('aus','off'),light:v=>v+' %'},checks=['only','red','flip'],radios=['theme','miles'];
+function label(k){const t=unit[k]($(k).value);$('v_'+k).textContent=t;$(k).setAttribute('aria-valuetext',t)}
+function show(c){cfg=c;if(!langFix){langFix=true;if(c.lang!==lang){setLang(c.lang,true);return}}
+ for(const k in unit){if(!busyEl($(k))||!busy)$(k).value=c[k];label(k)}
+ checks.forEach(k=>$(k).checked=!!c[k]);radios.forEach(k=>document.querySelector('#'+k+' input[value="'+c[k]+'"]').checked=true);
+ ['lat','lon','alt'].forEach(k=>{if(!busyEl($(k)))$(k).value=String(c[k])});$('zone').value=c.zone;
+ $('place').textContent=(c.place||T('Eigene Koordinaten','Custom coordinates'))+' · '+num(Math.abs(c.lat),2)+'° '+(c.lat<0?'S':'N')+', '+num(Math.abs(c.lon),2)+'° '+(c.lon<0?'W':T('O','E'))+', '+c.alt+' m'}
+// Beim Schieben höchstens eine Anfrage gleichzeitig, der letzte Wert gewinnt
+let busy=false,queue=null;
+async function send(d,still){
+ if(busy){queue=Object.assign(queue||{},d);return}
+ busy=true;let c=null;
+ try{const r=await fetch('/api/config',{method:'POST',body:new URLSearchParams(d)});if(r.ok)c=await r.json()}catch(e){}
+ busy=false;
+ if(queue){const q=queue;queue=null;return send(q,still)}
+ if(!c){note(false,T('Keine Antwort vom Gerät','No answer from the device'));return}
+ show(c);if(c.bad)note(false,T('Ungültiger Wert, nicht gespeichert','Invalid value, not saved'));else if(!still)note(true,T('Gespeichert ✓','Saved ✓'));
+ setTimeout(loadSats,800)}
+Object.keys(unit).forEach(k=>{const e=$(k);e.addEventListener('input',()=>{label(k);if(k!=='minel')send({[k]:e.value},true)});e.addEventListener('change',()=>send({[k]:e.value}))});
+checks.forEach(k=>$(k).addEventListener('change',()=>send({[k]:$(k).checked?1:0})));
+radios.forEach(k=>document.querySelectorAll('#'+k+' input').forEach(r=>r.addEventListener('change',()=>send({[k]:r.value}))));
+const zoneOf=z=>zoneRule[z]?{zone:z,tz:zoneRule[z]}:{};
+$('zone').addEventListener('change',()=>send(zoneOf($('zone').value)));
+function load(){fetch('/api/config').then(r=>r.json()).then(show).catch(()=>setTimeout(load,3000))}
+// ---- Standort ----
+$('f_loc').addEventListener('submit',e=>{e.preventDefault();const v=k=>$(k).value.trim().replace(',','.').replace('−','-'),a=v('lat'),o=v('lon'),h=v('alt');
+ if([a,o,h].some(x=>x===''||isNaN(x))||Math.abs(a)>90||Math.abs(o)>180||h<-500||h>9000){note(false,T('Breite −90 bis 90, Länge −180 bis 180, Höhe −500 bis 9000','Latitude −90 to 90, longitude −180 to 180, elevation −500 to 9000'));return}
+ document.activeElement.blur();send({lat:a,lon:o,alt:Math.round(h),place:''})});
+const cut=s=>{while(new TextEncoder().encode(s).length>47)s=s.slice(0,-1);return s};
+$('f_geo').addEventListener('submit',async e=>{e.preventDefault();const u=$('geoList');u.replaceChildren(li(T('Suche läuft …','Searching …'),'msg'));
+ try{const r=await (await fetch('https://geocoding-api.open-meteo.com/v1/search?count=8&format=json&language='+lang+'&name='+encodeURIComponent($('geo').value.trim()))).json();
+  u.replaceChildren(...(r.results||[]).map(p=>{const x=li([p.name,p.admin1,p.country].filter(Boolean).join(', '),'tap');x.tabIndex=0;x.setAttribute('role','button');
+   const pick=()=>{u.replaceChildren();$('geo').value='';send({lat:p.latitude.toFixed(5),lon:p.longitude.toFixed(5),alt:Math.round(p.elevation||0),place:cut(p.name),...zoneOf(p.timezone)})};
+   x.addEventListener('click',pick);x.addEventListener('keydown',k=>{if(k.key==='Enter')pick()});return x}));
+  if(!u.children.length)u.append(li(T('Nichts gefunden','Nothing found'),'msg'))}
+ catch(x){u.replaceChildren(li(T('Ortssuche nicht erreichbar, bitte Koordinaten eintragen','Place search not reachable, please enter coordinates'),'msg'))}});
+// ---- Satelliten ----
+const when=(t,sec)=>new Date(t*1000).toLocaleString(lang==='de'?'de-DE':'en-GB',{timeZone:cfg&&cfg.zone||undefined,weekday:'short',day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit',...(sec?{second:'2-digit'}:{})});
+const SIGHT=()=>['',T('zu tief','too low'),T('Himmel zu hell','sky too bright'),T('im Erdschatten','in Earth’s shadow'),T('zu schwach fürs bloße Auge','too faint for the naked eye')];
+function showSats(){const s=sats,u=$('sats'),R=[];$('auto').checked=!!s.auto;
+ s.sats.forEach((x,i)=>{const d=document.createElement('div'),top=document.createElement('div'),b=document.createElement('button'),del=document.createElement('button'),p=document.createElement('p'),q=document.createElement('p');
+  d.className='sat'+(i===s.cur?' cur':'');top.className='top';b.type=del.type='button';b.className='pick';b.textContent=x.name;const n=document.createElement('small');n.textContent=x.id;b.append(n);b.setAttribute('aria-pressed',i===s.cur);
+  b.addEventListener('click',()=>post('/api/sats',{cmd:'select',id:x.id}));
+  del.className='sec del';del.textContent=T('Entfernen','Remove');del.addEventListener('click',()=>ask(T('„'+x.name+'“ entfernen?','Remove “'+x.name+'”?'),()=>post('/api/sats',{cmd:'remove',id:x.id})));top.append(b,del);
+  if(!x.data){p.textContent=x.err===3?T('CelesTrak kennt diese Nummer nicht.','CelesTrak does not know this number.'):T('Noch keine Bahndaten, sie werden geladen, sobald das Gerät online ist.','No orbit data yet, it is loaded once the device is online.');p.className='old'}
+  else if(x.state===2){p.textContent=(x.rise<=s.now?T('Läuft gerade, bis ','In progress until ')+when(x.set):when(x.rise))+' · max. '+x.max+'° · ';const v=document.createElement('span');
+   if(x.sight)v.textContent=SIGHT()[x.sight];else{v.className='star';v.textContent='✦ '+T('sichtbar','visible')}p.append(v)}
+  else p.textContent=x.state===3?(cfg&&cfg.only?T('In 10 Tagen nichts sichtbar','Nothing visible within 10 days'):T('Kein Überflug in 3 Tagen','No pass within 3 days')):T('Suche Überflug …','Searching …');
+  if(x.data){const a=Math.max(0,Math.floor((s.now-x.epoch)/86400));q.textContent=x.data===1?T('Beispieldaten, frische werden online geladen','Sample data, fresh data is loaded when online'):T('Bahndaten '+(a===1?'1 Tag':a+' Tage')+' alt','Orbit data '+(a===1?'1 day':a+' days')+' old');if(a>=7||x.data===1)q.className='old'}
+  const c=document.createElement('div'),ci=document.createElement('input'),cl=document.createElement('label');c.className='chk';ci.type='checkbox';ci.id='br'+x.id;ci.checked=!!x.bright;cl.htmlFor=ci.id;cl.textContent=T('mit bloßem Auge zu sehen','visible to the naked eye');
+  ci.addEventListener('change',()=>post('/api/sats',{cmd:'bright',id:x.id,on:ci.checked?1:0}));c.append(ci,cl);
+  d.append(top,p,q,c);R.push(d)});
+ const f=document.activeElement,id=f&&u.contains(f)?[...u.querySelectorAll('button,input')].indexOf(f):-1;u.replaceChildren(...R);if(id>=0){const e=u.querySelectorAll('button,input')[id];if(e)e.focus()}}
+let satT=null,satOld='';
+function loadSats(){clearTimeout(satT);fetch('/api/sats').then(r=>r.json()).then(s=>{sats=s;const k=JSON.stringify([s.auto,s.cur,s.sats,Math.floor(s.now/60),lang]);if(k!==satOld){satOld=k;showSats()}}).catch(()=>{}).finally(()=>{satT=setTimeout(loadSats,document.hidden?20000:sats&&sats.sats.some(x=>x.data&&x.state<2)?500:3000)})}
+$('auto').addEventListener('change',()=>post('/api/sats',{cmd:'auto',on:$('auto').checked?1:0}));
+$('f_sat').addEventListener('submit',async e=>{e.preventDefault();if(await post('/api/sats',{cmd:'add',id:$('satid').value.trim(),on:0}))$('satid').value=''});
+// ---- Rückfrage: eigene statt confirm(), das manche eingebetteten Browser unterdrücken ----
+function ask(t,yes){const d=document.createElement('dialog'),p=document.createElement('p'),b=document.createElement('div'),y=document.createElement('button'),n=document.createElement('button');
+ p.textContent=t;b.className='btns';n.className='sec';n.textContent=T('Abbrechen','Cancel');y.textContent='OK';b.append(n,y);d.append(p,b);document.body.append(d);
+ n.onclick=()=>d.close();y.onclick=()=>{d.close();yes()};d.onclose=()=>d.remove();d.showModal()}
+// ---- WLAN ----
+const MSG={ok:['Gespeichert ✓','Saved ✓'],invalid:['Name 1–32 Zeichen, Passwort leer oder 8–63 Zeichen','Name 1–32 characters, password empty or 8–63 characters'],
+ badid:['Bitte eine Katalognummer eingeben (nur Ziffern)','Please enter a catalogue number (digits only)'],exists:['Ist schon in der Liste','Already in the list'],
+ fullsat:['Liste voll, bitte erst einen Satelliten entfernen','List full, please remove a satellite first'],lastsat:['Mindestens ein Satellit muss bleiben','At least one satellite must remain'],
+ full:['Liste voll (8 Netze), bitte erst eins löschen','List full (8 networks), please delete one first'],notfound:['Nicht gefunden','Not found']};
+async function post(u,d){let r=null;try{r=(await (await fetch(u,{method:'POST',body:new URLSearchParams(d)})).json()).r}catch(e){}
+ if(!r)note(false,T('Keine Antwort vom Gerät','No answer from the device'));else note(r==='ok',T(...MSG[r]));if(r==='ok'){loadStatus();if(u==='/api/sats')loadSats()}return r==='ok'}
+function li(t,cls){const e=document.createElement('li');if(cls)e.className=cls;const a=document.createElement('span');a.textContent=t;e.append(a);return e}
+function nets(s){const u=$('nets');u.replaceChildren();if(!s.nets.length)u.append(li(T('Noch keins gespeichert','None saved yet'),'msg'));
+ s.nets.forEach(n=>{const cur=s.online&&n===s.ssid,e=li(n+(cur?' · '+T('verbunden','connected'):''),cur?'cur':''),b=document.createElement('button');b.type='button';b.className='sec';b.textContent=T('Löschen','Delete');
+  b.addEventListener('click',()=>{ask(T('„'+n+'“ löschen?','Delete “'+n+'”?'),()=>post('/api/wifi/delete',{ssid:n}))});e.append(b);u.append(e)})}
+let scanBusy=false;
+function scanText(){$('scanBtn').textContent=scanBusy?T('Suche läuft …','Searching …'):T('Netze in Reichweite suchen','Search networks in range');$('scanBtn').disabled=scanBusy}
+const bars=r=>r>-67?T('gut','good'):r>-80?T('mittel','fair'):T('schwach','weak');
+$('scanBtn').addEventListener('click',async()=>{scanBusy=true;scanText();const u=$('scanList');
+ try{let r=await (await fetch('/api/scan')).json();
+  for(let i=0;i<15&&r.running;i++){await new Promise(f=>setTimeout(f,1200));try{r=await (await fetch('/api/scan?poll')).json()}catch(e){}}
+  u.replaceChildren();const ns=(r.networks||[]).sort((x,y)=>y.rssi-x.rssi);
+  ns.forEach(n=>{const e=li(n.ssid+(n.open?' '+T('(offen)','(open)'):''),'tap'),s=document.createElement('span');e.tabIndex=0;s.className='bars';s.textContent=String(n.rssi).replace('-','−')+' dBm · '+bars(n.rssi);e.append(s);
+   const pick=()=>{$('ssid').value=n.ssid;$('npw').value='';$('npw').focus()};e.addEventListener('click',pick);e.addEventListener('keydown',k=>{if(k.key==='Enter')pick()});u.append(e)});
+  if(!ns.length)u.append(li(T('Keine Netze gefunden','No networks found'),'msg'))}catch(e){note(false,T('Keine Antwort vom Gerät','No answer from the device'))}
+ scanBusy=false;scanText()});
+const badPw=p=>p&&(p.length<8||p.length>63);
+$('f_net').addEventListener('submit',async e=>{e.preventDefault();const ssid=$('ssid').value.trim(),pw=$('npw').value;
+ if(badPw(pw)){note(false,T(...MSG.invalid));return}if(await post('/api/wifi',{ssid,pw})){$('ssid').value='';$('npw').value=''}});
+$('f_ap').addEventListener('submit',async e=>{e.preventDefault();const pw=$('appw').value;
+ if(badPw(pw)){note(false,T('Passwort: leer oder 8–63 Zeichen','Password: empty or 8–63 characters'));return}if(await post('/api/appass',{pw}))$('appw').value=''});
+// ---- Status ----
+const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function dur(s){const d=Math.floor(s/86400),h=Math.floor(s/3600)%24,m=Math.floor(s/60)%60;return(d?d+T(' T. ',' d '):'')+h+T(' Std. ',' h ')+m+T(' Min.',' min')}
+function status(s){st=s;nets(s);const R=[],row=(k,v,c)=>R.push('<div class="srow"><div class="k">'+k+'</div><div class="v'+(c?' '+c:'')+'">'+v+'</div></div>');
+ row(T('Heimnetz','Home network'),s.online?esc(s.ssid)+' ('+String(s.rssi).replace('-','−')+' dBm, '+bars(s.rssi)+')':T('nicht verbunden','not connected'),s.online?'ok':s.nets.length?'warn':'');
+ if(s.online)row(T('Adresse','Address'),'satellite-tracker.local<br>'+esc(s.ip));
+ row(T('Setup-WLAN „Satelliten-Tracker“','Setup Wi-Fi “Satelliten-Tracker”'),s.ap?T('an','on')+', 192.168.4.1':T('aus','off'));
+ row(T('Uhrzeit','Time'),s.time?esc(when(s.time,true)):T('noch unbekannt','not known yet'),s.time?'':'warn');
+ row(T('Bildrate','Frame rate'),Math.round(s.fps)+' fps');row(T('Freier Speicher','Free memory'),s.heap+' KB');row(T('Laufzeit','Uptime'),dur(s.up));row('Firmware',esc(s.v));
+ $('status').innerHTML=R.join('');$('apst').textContent=s.appass?T('gesetzt','set'):T('offen','open');$('mode').textContent=s.demo?'Demo':s.ap&&!s.online?T('Setup-WLAN','Setup Wi-Fi'):''}
+let stT=null;
+function loadStatus(){clearTimeout(stT);fetch('/api/status').then(r=>r.json()).then(status).catch(()=>{}).finally(()=>{stT=setTimeout(loadStatus,document.hidden?20000:5000)})}
+// ---- Protokoll ----
+let logSeq=0,logs=[];
+function logText(){const u=$('logList'),end=u.scrollTop+u.clientHeight>=u.scrollHeight-20;
+ u.replaceChildren(...logs.map(([t,x])=>{const e=document.createElement('li'),c=document.createElement('time');c.textContent=t<0?T('Start + ','Start + ')+(-t-1)+' s':when(t,true);e.append(c,x);return e}));if(end)u.scrollTop=u.scrollHeight}
+function loadLog(){(document.hidden?Promise.resolve():fetch('/api/log?since='+logSeq).then(r=>r.json()).then(r=>{if(r.seq<logSeq)logs=[];logSeq=r.seq;if(r.l.length){logs=logs.concat(r.l).slice(-80);logText()}}).catch(()=>{})).finally(()=>setTimeout(loadLog,4000))}
+// ---- Zurücksetzen ----
+const reset=(what,t)=>ask(t,()=>post('/api/reset',{what}).then(()=>{load();loadSats()}));
+$('rstSet').addEventListener('click',()=>reset('settings',T('Alle Einstellungen samt Standort zurücksetzen?','Reset all settings including the location?')));
+$('rstSat').addEventListener('click',()=>reset('sats',T('Satellitenliste zurücksetzen? Selbst hinzugefügte gehen verloren.','Reset the satellite list? Satellites you added will be lost.')));
+quiet('/api/time',{t:Date.now()});setLang(lang,true);load();loadSats();loadStatus();loadLog();live();spy();
+</script></body></html>

@@ -41,7 +41,7 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as tmp:
         exe = str(Path(tmp, "render"))
-        code = [ROOT / "sat_tracker" / f"{n}.cpp" for n in ("gp", "orbit", "tracker", "fleet", "gfx", "view")]
+        code = [ROOT / "sat_tracker" / f"{n}.cpp" for n in ("gp", "orbit", "tracker", "fleet", "settings", "gfx", "view")]
         subprocess.run([os.environ.get("CXX", "g++"), "-std=c++17", "-O2", "-w", "-o", exe, ROOT / "tools/render.cpp",
                         *code, *sorted((ROOT / "sat_tracker/sgp4").glob("*.cpp"))], check=True)
         jobs = [(*s[:3], lang, *(s[3:] or (0,))) for s in SCENES.values() for lang in (0, 1)]

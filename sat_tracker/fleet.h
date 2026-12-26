@@ -19,6 +19,8 @@ public:
   bool add(uint32_t id, const char* name, bool bright);
   bool remove(uint32_t id);
   bool setData(const Elements& e, bool sample);   // false: unbekannte Nummer oder unbrauchbare Bahn
+  void setBright(int i, bool on);
+  void restorePresets();                  // zurück zur Vorauswahl, schon geladene Bahndaten bleiben
   void clear();
 
   int  count() const { return count_; }

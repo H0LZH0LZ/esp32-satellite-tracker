@@ -5,13 +5,13 @@ Satelliten-Tracker für das LILYGO T-Display-S3: Himmelsradar und Countdown bis 
 Der Auftrag mit Ansichten, Datenquelle und Reihenfolge steht in [`STARTAUFTRAG.md`](STARTAUFTRAG.md).
 Vor der Arbeit lesen und diesen Stand nach jedem Schritt aktualisieren.
 
-## Stand (2026-12-25): Schritt 1 bis 4 fertig
+## Stand (2026-12-26): Schritt 1 bis 5 fertig
 
-- **Fertig:** Bahnrechnung (gegen Vallado und Skyfield geprüft), Himmelsradar und Überflug-Countdown, sechs Satelliten mit Auto-Modus,
-  Sichtbarkeit, Bahndaten laden (HTTPS mit Zertifikatsprüfung) und speichern, Browser-Demo.
-- **Ungeprüft:** Firmware baut, ist aber **noch nicht am Board getestet**. Der Abruf hat auf dem ESP32 noch nie stattgefunden,
-  weil die WLAN-Einrichtung fehlt; getestet sind am PC das CSV-Lesen und die Abrufregeln.
-- **Offen:** Schritt 5 (WLAN, Weboberfläche, Einstellungen; BOOT lang = WLAN-Info), 6 (Projektseite, Actions), 7 (Weltkarte, Liste).
+- **Fertig:** Bahnrechnung (gegen Vallado und Skyfield geprüft), Himmelsradar, Überflug-Countdown, sechs Satelliten mit Auto-Modus,
+  Bahndaten laden und speichern, WLAN-Einrichtung, Webseite des Geräts mit allen Einstellungen, Demo aus derselben Seite.
+- **Ungeprüft:** Firmware baut, ist aber **noch nicht am Board getestet**. Das betrifft vor allem WLAN, Webserver, Live-Bild,
+  Abruf von CelesTrak, Speicherbedarf und Bildrate. Getestet sind am PC der Code ohne Arduino und die Seite in Chromium.
+- **Offen:** Schritt 6 (Projektseite, Installation im Browser, Actions), 7 (Weltkarte, Liste).
 
 | Datei | Inhalt |
 |---|---|
@@ -21,9 +21,11 @@ Vor der Arbeit lesen und diesen Stand nach jedem Schritt aktualisieren.
 | `sat_tracker/presets.h` | Vorauswahl mit Beispieldaten |
 | `sat_tracker/planner.*` | wann geladen wird, hält die Regeln von CelesTrak ein |
 | `sat_tracker/view.*`, `gfx.*`, `texts.h` | Ansichten, Zeichnen, Texte DE/EN |
-| `sat_tracker/fetch.*`, `store.*`, `ca_certs.h` | nur Firmware: Abruf, Flash, Stammzertifikate |
+| `sat_tracker/settings.*`, `api.*` | Einstellungen, Schnittstelle der Webseite; Firmware und Demo benutzen denselben Code |
+| `sat_tracker/fetch.*`, `store.*`, `net.*`, `web.*`, `log.*` | nur Firmware: Abruf, Flash, WLAN, Webserver, Protokoll |
+| `web/index.html` | Webseite des Geräts; daraus erzeugt `tools/build_pages.py` `sat_tracker/webpage.h` (mit einchecken) und die Demo |
 | `sat_tracker/sgp4/` | fremder Rechenkern mit zwei Korrekturen, siehe `HERKUNFT.md` dort |
-| `emu/`, `web/demo.html`, `tools/build_demo.py` | Demo als eine Datei `build/demo/index.html` |
+| `emu/`, `web/demo.js`, `web/demo.html` | simuliertes Gerät für die Demo `build/demo/index.html` |
 | `tests/run.sh`, `tests/test_demo.js` | Prüfungen am PC und in Chromium |
 
 Erkenntnisse:
@@ -31,12 +33,16 @@ Erkenntnisse:
   403 und 404 nie wiederholen; ab 50 Fehlern in 2 Stunden wird die Adresse gesperrt. Nur eine Nummer je Abfrage (`CATNR`).
 - Seit 11.07.2026 bekommen neue Objekte sechsstellige Nummern, die es nicht als TLE gibt. Darum `FORMAT=CSV`.
 - `celestrak.org` ist in der Umgebung „Default“ freigegeben, Verbindungen brechen dort aber oft ab. Aussteller des Zertifikats ist Sectigo.
-- Gerechnet wird unter `fleetLock`, das kann dauern. Die Anzeige liest nur die Kopie `shared` und wartet nie darauf.
+- Aufgaben: `loop()` zeichnet auf Kern 1; auf Kern 0 laufen `bahn` (rechnet), `laden` (CelesTrak) und `web` (WLAN, Webserver).
+  Gerechnet wird unter `fleetLock`, das kann dauern. Die Anzeige liest nur Kopien unter `stateLock` und wartet nie darauf.
+- Bildspeicher liegt im PSRAM, sonst fehlt interner Speicher für WLAN und TLS.
+- Zeitzonen: Die C-Bibliothek des ESP32 kennt Namen wie `<+03>` nicht, `build_pages.py` ersetzt sie.
+- Ortssuche macht der Browser (Open-Meteo), nicht das Gerät.
 - NOAA-15, -18 und -19 sind seit 2025 abgeschaltet. Meteor M2-4, SO-50 und RS-44 waren im Dezember 2026 laut Websuche aktiv.
 - `bright` in `presets.h`: nur ISS, Tiangong und Hubble sieht man mit bloßem Auge, die anderen gelten nie als sichtbar.
 - SGP4 immer mit WGS72 und Modus `i` rechnen, sonst passen die Prüfdaten nicht.
-- Auf dem Board rechnet eine eigene Task auf Kern 0, gezeichnet wird auf Kern 1. `double` läuft auf dem S3 in Software;
-  die echte Rechenzeit gibt die Firmware beim Start seriell aus und ist noch nicht gemessen.
+- `double` läuft auf dem S3 in Software;
+  die echte Rechenzeit steht nach dem Start im Protokoll und ist noch nicht gemessen.
 - Hubble (Bahnneigung 28,5°) steigt nördlich von etwa 51° Breite nie über den Horizont, weiter südlich in Deutschland nur wenige Grad. Der Fall „kein Überflug“ ist also normal.
 - „Beginn“ und „Ende“ gelten für den Horizont (0°), die Mindesthöhe für den Höchststand.
 
