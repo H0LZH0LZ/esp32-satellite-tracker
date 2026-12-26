@@ -12,8 +12,8 @@ Vor der Arbeit lesen und diesen Stand nach jedem Schritt aktualisieren.
   Projektseite mit Installation im Browser, GitHub Actions.
 - **Ungeprüft:** Firmware baut, ist aber **noch nicht am Board getestet**. Das betrifft vor allem WLAN, Webserver, Live-Bild,
   Abruf von CelesTrak, Speicherbedarf und Bildrate. Getestet sind am PC der Code ohne Arduino und die Seite in Chromium.
-- **Veröffentlichung:** erst nach dem Zusammenführen mit `main` und wenn unter Settings → Pages „GitHub Actions“ gewählt ist.
-  Der Workflow ist auf GitHub noch nie gelaufen, seine Schritte sind lokal in einem frischen Klon geprüft.
+- **Veröffentlichung:** Jeder Push auf `main` baut und veröffentlicht https://h0lzh0lz.github.io/esp32-satellite-tracker/
+  (erster Lauf am 26.12.2026 erfolgreich).
 - **Nach dem Test am Board:** Hinweis „noch nicht getestet“ in `web/site.html` und beiden READMEs entfernen, Version auf 1.0.0.
 - **Offen:** Schritt 7 (Weltkarte, Liste), falls gewünscht.
 
