@@ -76,7 +76,9 @@ def demo(page):
     html = html.replace("url(font.woff2)", f"url(data:font/woff2;base64,{b64(ROOT / 'web/font.woff2')})")
     html = html.replace("</head>", "<style>\n" + read("web/board.css") + "</style></head>", 1)
     html = html.replace("/*DEMOJS*/", f"window.SAT_WASM='{b64(wasm)}';\n" + read("web/demo.js"))
+    html = html.replace("</body>", "<script src=\"tasten.js\"></script>\n<script>boardKeys.demo('#lcd','#boot','#key')</script>\n</body>", 1)
     (out / "index.html").write_text(html, encoding="utf-8")
+    (out / "tasten.js").write_text(read("web/tasten.js"), encoding="utf-8")   # Tasten am gezeichneten Board, auch für die Projektseite
     print(f"Demo: {len(html) / 1024:.0f} KB")
 
 

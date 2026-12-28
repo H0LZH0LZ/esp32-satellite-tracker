@@ -535,5 +535,13 @@ $('sTheme').onchange=e=>{const m=e.target.value;if(m==='auto'){delete root.datas
 // Firmware-Stand aus dem Manifest
 fetch('manifest.json').then(r=>r.json()).then(m=>document.querySelectorAll('.fwver').forEach(s=>s.textContent=m.version)).catch(()=>{});
 </script>
+<script src="demo/tasten.js"></script>
+<script>
+// Im Board läuft die Demo, die gemalten Tasten wirken wie am Gerät
+if (window.boardKeys) {
+  boardKeys('.intro > img', { boot: '#boot', key: '#key', live: { src: 'demo/' },
+    text: { boot: ['nächster Satellit', 'next satellite'], key: ['nächste Ansicht', 'next view'] } });
+}
+</script>
 </body>
 </html>
