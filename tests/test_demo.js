@@ -32,7 +32,7 @@ async function run(browser, name, width, height, lang, scheme) {
   // Aussehen: nichts zu breit, Tippflächen groß genug, alles übersetzt
   check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), at + 'Seite zu breit');
   const small = await page.evaluate(() => [...document.querySelectorAll('main button,main select,main input[type=text],main input[type=password],.seg label,.chk')]
-    .filter(e => e.offsetParent && e.getBoundingClientRect().height < 43.5).map(e => e.id || e.textContent.trim()));
+    .filter(e => e.offsetParent && !e.matches('.bk-line') && e.getBoundingClientRect().height < 43.5).map(e => e.id || e.textContent.trim()));   // .bk-line: nur Text, gedrückt wird am Board
   check(!small.length, at + 'Tippflächen unter 44 px: ' + small);
   if (lang === 'en') {
     const rest = await page.evaluate(() => [...document.querySelectorAll('[data-i]')].filter(e => EN[e.dataset.i] === undefined).map(e => e.dataset.i));
@@ -53,27 +53,27 @@ async function run(browser, name, width, height, lang, scheme) {
 
   // Tasten
   const radar = await image();
-  await $('#key').click();
+  await $('.bk-key').click();
   await wait(200);
   check(await image() !== radar, at + 'KEY wechselt die Ansicht nicht');
   const seen = new Set([radar, await image()]);
   for (const v of ['karte', 'liste']) {
-    await $('#key').click();
+    await $('.bk-key').click();
     await wait(500);
     seen.add(await image());
     await $('.pcb').screenshot({ path: shot(`${name}-${lang}-${scheme}-${v}`) });
   }
   check(seen.size === 4, at + 'nur ' + seen.size + ' Ansichten');
-  await $('#boot').click();
+  await $('.bk-boot').click();
   await wait(300);
   check((await sats()).cur === 1, at + 'BOOT wechselt den Satelliten nicht');
-  await $('#key').click({ delay: 900 });
+  await $('.bk-key').click({ delay: 900 });
   await wait(500);
   check((await sats()).auto === 1 && await $('#auto').isChecked(), at + 'KEY lang: Auto-Modus');
-  await $('#boot').click({ delay: 900 });
+  await $('.bk-boot').click({ delay: 900 });
   await wait(200);
   await $('.pcb').screenshot({ path: shot(`${name}-${lang}-${scheme}-info`) });
-  await $('#boot').click();
+  await $('.bk-boot').click();
 
   // Zeit
   for (const id of ['#d_next', '#d_vis']) {
