@@ -2,6 +2,7 @@
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
+#include "config.h"
 #include "font.h"
 #include "worldmap.h"
 
@@ -501,6 +502,7 @@ void View::renderInfo(const Snapshot& s, const NetInfo& n, uint16_t* px) {
   pick(s);
   c.rect(0, 0, W, H, pal->panel);
   c.text(FONT_VALUE, 10, 20, tr(T_TITLE), pal->text);
+  c.text(FONT_SMALL, 310, 20, "v" FIRMWARE_VERSION, pal->dim, Align::Right);
   c.rect(10, 27, 300, 1, pal->grid, 0.6f);
   int y = 45;
   const auto row = [&](Text label, const char* value, uint16_t col) {

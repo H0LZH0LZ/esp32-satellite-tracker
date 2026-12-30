@@ -19,6 +19,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+VERSION = subprocess.run([sys.executable, str(ROOT / "tools/version.py")], capture_output=True, text=True, check=True).stdout.strip()   # für die Demo
 CODE = ["gp", "orbit", "tracker", "fleet", "planner", "settings", "api", "gfx", "view"]
 REGIONS = ("Africa/", "America/", "Antarctica/", "Asia/", "Atlantic/", "Australia/", "Europe/", "Indian/", "Pacific/")
 
@@ -64,7 +65,7 @@ def demo(page):
     out.mkdir(parents=True, exist_ok=True)
     zig = os.environ.get("ZIG", f"{sys.executable} -m ziglang").split()
     wasm = ROOT / "build/sat.wasm"
-    subprocess.run([*zig, "c++", "-target", "wasm32-wasi", "-O2", "-std=c++17", "-fno-exceptions", "-fno-rtti", "-mexec-model=reactor",
+    subprocess.run([*zig, "c++", "-target", "wasm32-wasi", "-O2", f"-DBUILD_VERSION={VERSION}", "-std=c++17", "-fno-exceptions", "-fno-rtti", "-mexec-model=reactor",
                     "-w", "-Wl,--strip-all", "-o", wasm, ROOT / "emu/emu.cpp", *(ROOT / "sat_tracker" / f"{n}.cpp" for n in CODE),
                     *sorted((ROOT / "sat_tracker/sgp4").glob("*.cpp"))], check=True)
     b64 = lambda p: base64.b64encode(p.read_bytes()).decode()
