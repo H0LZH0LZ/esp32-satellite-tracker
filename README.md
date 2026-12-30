@@ -143,7 +143,7 @@ Bahnrechnung und Zeichencode kennen kein WLAN und kein Arduino. Derselbe Code l�
 | `satellite-tracker.local` geht nicht | Nicht jedes Netz unterstützt solche Namen. `BOOT` lang drücken, dann zeigt das Display die IP-Adresse. |
 | Kein WLAN mehr, etwa nach einem neuen Router | Nach kurzer Zeit öffnet sich das Setup-WLAN von selbst, sonst `BOOT` lang drücken. |
 | Falsche Zeiten oder Überflüge | Standort und Zeitzone prüfen, danach das Alter der Bahndaten. |
-| „Kein Überflug in 3 Tagen“ | Mindesthöhe verringern oder „Nur sichtbare Überflüge“ ausschalten. Hubble ist im Norden nie zu sehen. |
+| „3 Tage kein Überflug“ | Mindesthöhe verringern oder „Nur sichtbare Überflüge“ ausschalten. Hubble ist im Norden nie zu sehen. |
 | Das Heimnetz erscheint nicht in der Liste | Der ESP32 kann nur 2,4 GHz. Am Router prüfen, ob dieses Band eingeschaltet ist. |
 
 ## Selbst bauen
@@ -186,8 +186,7 @@ Eigener Code: [MIT](LICENSE).
 | Bahndaten | [CelesTrak](https://celestrak.org) | – |
 | Landumrisse der Weltkarte | [Natural Earth](https://www.naturalearthdata.com) | gemeinfrei |
 | Ortssuche | [Open-Meteo](https://open-meteo.com), Daten von [GeoNames](https://www.geonames.org) | CC BY 4.0 |
-| Schrift der Webseite | [Raleway](https://github.com/impallari/Raleway) | [SIL OFL 1.1](web/font-OFL.txt) |
-| Schrift des Displays | [B612](https://github.com/polarsys/b612) | [SIL OFL 1.1](sat_tracker/LICENSE.B612) |
+| Schrift von Display und Webseite | [Raleway](https://github.com/impallari/Raleway) | [SIL OFL 1.1](web/font-OFL.txt) |
 | Installation im Browser | [ESP Web Tools](https://github.com/esphome/esp-web-tools) mit deutschen Texten | [Apache 2.0](web/ewt/LICENSE) |
 | Prüfdaten | SGP4-Testfälle von Vallado aus [python-sgp4](https://github.com/brandon-rhodes/python-sgp4), Vergleichswerte aus [Skyfield](https://rhodesmill.org/skyfield/) | MIT |
 | Aussehen | [esp32-air-traffic-monitor](https://github.com/H0LZH0LZ/esp32-air-traffic-monitor), nur als Vorbild, kein Code übernommen | – |

@@ -31,7 +31,7 @@ static const char* const TEXTS[TEXT_COUNT][2] = {
   {"UNTERGANG IN", "SETS IN"},
   {"SICHTBAR IN", "VISIBLE IN"},
   {"Suche Überflug …", "Searching …"},
-  {"Kein Überflug in 3 Tagen", "No pass within 3 days"},
+  {"3 Tage kein Überflug", "No pass within 3 days"},
   {"10 Tage nichts sichtbar", "None visible in 10 days"},
   {"Keine Bahndaten", "No orbit data"},
   {"BEGINN", "START"},

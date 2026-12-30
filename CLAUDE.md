@@ -49,6 +49,8 @@ Erkenntnisse:
 - Ortssuche macht der Browser (Open-Meteo), nicht das Gerät.
 - NOAA-15, -18 und -19 sind seit 2025 abgeschaltet. Meteor M2-4, SO-50 und RS-44 waren im Dezember 2026 laut Websuche aktiv.
 - `bright` in `presets.h`: nur ISS, Tiangong und Hubble sieht man mit bloßem Auge, die anderen gelten nie als sichtbar.
+- **Schrift auf dem Display ist Raleway** (Wunsch des Nutzers vom 30.12.2026, einheitlich über alle Projekte), erzeugt von `tools/make_font.py`:
+  Versalziffern (`lnum`), alle Ziffern gleich breit, Gradzeichen in 11 px von Hand gezeichnet.
 - SGP4 immer mit WGS72 und Modus `i` rechnen, sonst passen die Prüfdaten nicht.
 - `double` läuft auf dem S3 in Software;
   die echte Rechenzeit steht nach dem Start im Protokoll und ist noch nicht gemessen.
